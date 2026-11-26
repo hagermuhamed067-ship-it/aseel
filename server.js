@@ -45,4 +45,9 @@ app.use((err, req, res, next) => {   // eslint-disable-line no-unused-vars
   res.status(500).render('pages/not-found', { title: 'Something went wrong', serverError: true });
 });
 
-app.listen(PORT, () => console.log('Aseel is running on http://localhost:' + PORT));
+// `npm start` runs the server; the tests import the app and start it on a free port themselves.
+if (require.main === module) {
+  app.listen(PORT, () => console.log('Aseel is running on http://localhost:' + PORT));
+}
+
+module.exports = app;
