@@ -1,6 +1,6 @@
 // Accessibility settings (UC-04, UC-05): the settings page and the save endpoint used by the page and by the toolbar.
 // Logged-in users' settings are saved to their account (accessibility_settings); visitors' settings stay in their browser.
-const router = require('express').Router();
+const router = require('../lib/router')();
 const store = require('../data/store');
 const { setFlash } = require('../middleware/locals');
 
@@ -10,17 +10,17 @@ const SPEEDS = [0.75, 1, 1.25, 1.5];
 const TOGGLES = ['high_contrast', 'read_aloud', 'voice_commands', 'keyboard_navigation'];
 const PORTAL_ROLES = ['maker', 'funder', 'admin'];
 
-router.get('/accessibility', (req, res) => {
+router.get('/accessibility', async (req, res) => {
   const portal = req.user && PORTAL_ROLES.includes(req.user.role) && req.user.status === 'active';
   res.render('pages/accessibility', Object.assign(portal ? { layout: 'layouts/portal' } : {}, {
     title: 'Accessibility settings',
-    settings: req.user ? store.getAccessibility(req.user.id) : null,
+    settings: req.user ? await store.getAccessibility(req.user.id) : null,
     textSizes: TEXT_SIZES, speeds: SPEEDS,
   }));
 });
 
 // JSON from the toolbar / page script, or a normal form post from the page (works without JavaScript).
-router.post('/accessibility', (req, res) => {
+router.post('/accessibility', async (req, res) => {
   const isJson = req.is('application/json');
   if (!req.user) {
     if (isJson) return res.status(401).json({ ok: false });
@@ -37,7 +37,7 @@ router.post('/accessibility', (req, res) => {
     // An unticked checkbox is not sent, so every toggle of the form is set explicitly.
     TOGGLES.concat('onboarding_support').forEach((k) => { values[k] = b[k] === '1'; });
   }
-  const saved = store.saveAccessibility(req.user.id, values);
+  const saved = await store.saveAccessibility(req.user.id, values);
   if (isJson) return res.json({ ok: true, settings: saved });
   setFlash(req, 'success', 'Your accessibility settings were saved to your account.');
   return res.redirect('/accessibility');

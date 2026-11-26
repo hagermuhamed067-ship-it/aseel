@@ -6,6 +6,9 @@ public/uploads/**
 !public/uploads/*/
 !public/uploads/**/.gitkeep
 
+# Local PGlite database (recreate it with npm run db:reset)
+.data/
+
 # Local settings and secrets
 .env
 .env.*

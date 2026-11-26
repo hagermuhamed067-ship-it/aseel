@@ -7,7 +7,7 @@
   <h2 id="check-title" class="hf" style="font-size:26px">To check (<%= toCheck.length %>)</h2>
   <p class="small muted">Funders only see requests that the Aseel team has checked and listed.</p>
   <% if (!toCheck.length) { %><div class="note">No new requests to check.</div><% } %>
-  <% toCheck.forEach((r) => { const rec = recordOf(r.maker_id); %>
+  <% toCheck.forEach((r) => { const rec = r.record; %>
   <article class="card stack gap-14" aria-labelledby="chk-<%= r.id %>">
     <div class="order-card-head">
       <div class="stack gap-6"><span class="eyebrow" style="font-size:11px"><%= r.request_number %> · sent <%= date(r.submitted_at) %></span>

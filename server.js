@@ -45,9 +45,11 @@ app.use((err, req, res, next) => {   // eslint-disable-line no-unused-vars
   res.status(500).render('pages/not-found', { title: 'Something went wrong', serverError: true });
 });
 
-// `npm start` runs the server; the tests import the app and start it on a free port themselves.
+// `npm start` runs the server (after the database is ready); the tests import the app and start it on a free port themselves.
 if (require.main === module) {
-  app.listen(PORT, () => console.log('Aseel is running on http://localhost:' + PORT));
+  require('./lib/sql').connect().then(() => {
+    app.listen(PORT, () => console.log('Aseel is running on http://localhost:' + PORT + ' (database: ' + require('./lib/sql').engineName() + ')'));
+  }).catch((e) => { console.error('Could not open the database:', e); process.exit(1); });
 }
 
 module.exports = app;

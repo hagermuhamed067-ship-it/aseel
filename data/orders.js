@@ -1,66 +1,61 @@
-// Cart summary, promo codes, addresses, checkout, payments, order tracking, cancellation, damage reports and ratings
-// (UC-13 .. UC-17, UC-25, UC-42 .. UC-45, UC-50, UC-51, UC-54 .. UC-56) — AD-3, AD-4, AD-6, SD-3, SD-5, SD-6.
+// Cart summary, promo codes, addresses, checkout, payments, order tracking, cancellation, damage reports, ratings, the maker's
+// parcels, delivery, payouts and the weekly transfer — PostgreSQL (UC-13 .. UC-17, UC-25, UC-42 .. UC-45, UC-50, UC-51, UC-54 .. UC-56).
+// Checkout, cancellation and delivery each run in one database transaction (NFR-03).
 const crypto = require('crypto');
-const db = require('./db');
+const sql = require('../lib/sql');
 const store = require('./store');
-const { orderLine, feeRateFor } = require('../lib/pricing');
+const { orderLine } = require('../lib/pricing');
 const rules = require('../lib/order-rules');
-const { collectDueInstallments, markLate } = require('../lib/funding-rules');
+const { collectDueInstallments } = require('../lib/funding-rules');
 
-const now = () => new Date().toISOString();
-const newId = db.newId;
-const byNewest = (k) => (a, b) => new Date(b[k]) - new Date(a[k]);
+const { isUuid } = store;
+const byNewest = (k) => (a, b) => new Date(b[k] || 0) - new Date(a[k] || 0);
+const markLate = (q = sql.query) => q("update funding_installments set status = 'late' where status = 'scheduled' and due_date < current_date");
 
 // ---------- promo codes (UC-50, BR-11, BR-18) ----------
-const findPromo = (code) => db.promoCodes.find((c) => c.code.toLowerCase() === String(code || '').trim().toLowerCase()) || null;
-const buyerUsedCodeIds = (buyerId) => db.promoUses.filter((u) => u.buyer_id === buyerId).map((u) => u.promo_code_id);
+const findPromo = (code) => (String(code || '').trim() ? sql.one('select * from promo_codes where code = $1', [String(code).trim()]) : null);
+// A code counts as used by the buyer on any order that was not canceled (BR-15 frees it again).
+const buyerUsedCodeIds = async (buyerId) => (await sql.query("select distinct promo_code_id from orders where buyer_id = $1 and promo_code_id is not null and status <> 'cancelled'", [buyerId])).map((r) => r.promo_code_id);
 // Canceled orders do not count as a "first order" (BR-18).
-const buyerHasOrders = (buyerId) => db.orders.some((o) => o.buyer_id === buyerId && o.status !== 'cancelled');
+const buyerHasOrders = async (buyerId) => !!(await sql.one("select 1 as x from orders where buyer_id = $1 and status <> 'cancelled' limit 1", [buyerId]));
 
 // ---------- cart (UC-13) ----------
-function cartLines(buyerId) {
-  return db.cartItems.filter((c) => c.user_id === buyerId)
-    .sort((a, b) => new Date(a.added_at) - new Date(b.added_at))
-    .map((c) => {
-      const raw = db.products.find((p) => p.id === c.product_id);
-      const p = raw ? store.enrich(raw) : null;
-      const available = !!p && p.status === 'published' && (store.findUserById(p.maker_id) || {}).status === 'active';
-      const stock = p ? p.stock_quantity : 0;
-      const issue = !available ? 'This piece is no longer available.' : stock < 1 ? 'Sold out.' : c.quantity > stock ? 'Only ' + stock + ' left.' : null;
-      const qty = c.quantity;
-      const line = p ? orderLine(p.maker_price, p.service_fee_rate, qty) : null;
-      return { product_id: c.product_id, quantity: qty, product: p, available: available && stock > 0, stock, issue, line };
-    });
+async function cartLines(buyerId) {
+  const rows = await sql.query('select product_id, quantity from cart_items where user_id = $1 order by added_at', [buyerId]);
+  const lines = [];
+  for (const c of rows) {
+    const p = await store.getAnyProduct(c.product_id);
+    const available = !!p && p.status === 'published' && p.maker_status === 'active';
+    const stock = p ? p.stock_quantity : 0;
+    const issue = !available ? 'This piece is no longer available.' : stock < 1 ? 'Sold out.' : c.quantity > stock ? 'Only ' + stock + ' left.' : null;
+    lines.push({ product_id: c.product_id, quantity: c.quantity, product: p, available: available && stock > 0, stock, issue, line: p ? orderLine(p.maker_price, p.service_fee_rate, c.quantity) : null });
+  }
+  return lines;
 }
 
-function setCartQuantity(buyerId, productId, quantity) {
-  const row = db.cartItems.find((c) => c.user_id === buyerId && c.product_id === productId);
-  if (!row) return null;
-  const p = db.products.find((x) => x.id === productId);
-  const q = Math.max(1, Math.min(p ? Math.max(1, p.stock_quantity) : 1, parseInt(quantity, 10) || 1));
-  row.quantity = q;
-  return q;
+async function setCartQuantity(buyerId, productId, quantity) {
+  if (!isUuid(productId)) return null;
+  const r = await sql.one(`update cart_items c set quantity = greatest(1, least(greatest(p.stock_quantity, 1), $3::int))
+                           from products p where p.id = c.product_id and c.user_id = $1 and c.product_id = $2 returning c.quantity`,
+  [buyerId, productId, parseInt(quantity, 10) || 1]);
+  return r ? r.quantity : null;
 }
-function removeFromCart(buyerId, productId) {
-  const i = db.cartItems.findIndex((c) => c.user_id === buyerId && c.product_id === productId);
-  if (i >= 0) db.cartItems.splice(i, 1);
-  return i >= 0;
-}
+const removeFromCart = async (buyerId, productId) => isUuid(productId) && (await sql.query('delete from cart_items where user_id = $1 and product_id = $2 returning product_id', [buyerId, productId])).length > 0;
 
 // Totals of the cart: items (buyer prices) + shipping − discount (BR-04, BR-11).
-function cartSummary(buyerId, { promoCode, shippingMethod } = {}) {
-  const lines = cartLines(buyerId);
+async function cartSummary(buyerId, { promoCode, shippingMethod } = {}) {
+  const lines = await cartLines(buyerId);
   const ok = lines.filter((l) => l.available && !l.issue);
   const itemsTotal = ok.reduce((s, l) => s + l.line.line_buyer_total, 0);
   const feesTotal = ok.reduce((s, l) => s + l.line.line_service_fee, 0);
-  const rate = shippingMethod ? store.shippingRate(shippingMethod) : null;
+  const rate = shippingMethod ? await store.shippingRate(shippingMethod) : null;
   const shippingFee = ok.length && rate ? rate.price : 0;
   let promo = null;
   let discount = 0;
   if (promoCode) {
-    const code = findPromo(promoCode);
-    const check = rules.checkPromo(code, { itemsTotal, buyerUsedCodeIds: buyerUsedCodeIds(buyerId), buyerHasOrders: buyerHasOrders(buyerId) });
-    promo = { code: code ? code.code : String(promoCode).toUpperCase(), ok: check.ok, reason: check.reason, description: code ? code.description : null };
+    const code = await findPromo(promoCode);
+    const check = rules.checkPromo(code, { itemsTotal, buyerUsedCodeIds: await buyerUsedCodeIds(buyerId), buyerHasOrders: await buyerHasOrders(buyerId) });
+    promo = { id: code ? code.id : null, code: code ? code.code : String(promoCode).toUpperCase(), ok: check.ok, reason: check.reason, description: code ? code.description : null };
     if (check.ok) discount = rules.promoDiscount(code, itemsTotal, feesTotal);
   }
   const makers = new Set(ok.map((l) => l.product.maker_id));
@@ -72,148 +67,155 @@ function cartSummary(buyerId, { promoCode, shippingMethod } = {}) {
 }
 
 // ---------- addresses (UC-15) ----------
-const listAddresses = (userId) => db.addresses.filter((a) => a.user_id === userId).sort((a, b) => (b.is_default ? 1 : 0) - (a.is_default ? 1 : 0));
-function saveAddress(userId, a, makeDefault) {
-  const exists = db.addresses.find((x) => x.user_id === userId && x.street === a.street && x.city === a.city && x.governorate === a.governorate && x.phone === a.phone);
-  if (exists) { if (makeDefault) setDefaultAddress(userId, exists.id); return exists; }
-  const row = Object.assign({ id: newId('ad'), user_id: userId, is_default: false, created_at: now() }, a);
-  db.addresses.push(row);
-  if (makeDefault || listAddresses(userId).length === 1) setDefaultAddress(userId, row.id);
-  return row;
+const listAddresses = (userId) => sql.query('select * from addresses where user_id = $1 order by is_default desc, created_at', [userId]);
+async function saveAddress(userId, a, makeDefault) {
+  return sql.tx(async (q) => {
+    let [row] = await q('select * from addresses where user_id = $1 and street = $2 and city = $3 and governorate = $4 and phone = $5', [userId, a.street, a.city, a.governorate, a.phone]);
+    if (!row) [row] = await q('insert into addresses (user_id, full_name, phone, street, city, governorate) values ($1, $2, $3, $4, $5, $6) returning *', [userId, a.full_name, a.phone, a.street, a.city, a.governorate]);
+    const [{ n }] = await q('select count(*) as n from addresses where user_id = $1', [userId]);
+    if (makeDefault || Number(n) === 1) await q('update addresses set is_default = (id = $2) where user_id = $1', [userId, row.id]);
+    return row;
+  });
 }
-function setDefaultAddress(userId, id) { db.addresses.forEach((x) => { if (x.user_id === userId) x.is_default = x.id === id; }); }
 
 // ---------- checkout (UC-14 .. UC-16, AD-3, SD-3) ----------
-function nextOrderNumber() {
-  const max = db.orders.reduce((m, o) => Math.max(m, parseInt(o.order_number.replace('AS-', ''), 10) || 0), 10000);
-  return 'AS-' + (max + 1);
-}
 const fawryReference = () => String(crypto.randomInt(10000000000, 99999999999));
 const paymobReference = () => 'PMB-' + crypto.randomBytes(5).toString('hex').toUpperCase();
 
-// Everything is checked first, then the order is written in one go (the database does this in one transaction, NFR-03).
-function placeOrder(buyerId, { address, shippingMethod, paymentMethod, walletPhone, promoCode }) {
-  const summary = cartSummary(buyerId, { promoCode, shippingMethod });
+class CheckoutError extends Error {}
+
+async function placeOrder(buyerId, { address, shippingMethod, paymentMethod, walletPhone, promoCode }) {
+  const summary = await cartSummary(buyerId, { promoCode, shippingMethod });
   if (!summary.lines.length) return { error: 'Your cart is empty.' };
   const short = summary.lines.find((l) => l.issue);
   if (short) return { error: '“' + (short.product ? short.product.name : 'A piece') + '”: ' + short.issue + ' Please update your cart.' };
   if (promoCode && summary.promo && !summary.promo.ok) return { error: summary.promo.reason };
-
-  const order = {
-    id: newId('o'), order_number: nextOrderNumber(), buyer_id: buyerId, shipping_address: address,
-    shipping_method: shippingMethod, items_total: summary.itemsTotal, shipping_fee: summary.shippingFee,
-    promo_code_id: null, discount_amount: summary.discount, grand_total: summary.grandTotal,
-    status: 'pending_payment', placed_at: now(), cancelled_at: null, cancel_reason: null,
-  };
-  // One parcel (vendor order) per maker, with a snapshot of name, maker price and fee rate (BR-03, BR-04, BR-22).
-  const byMaker = new Map();
-  summary.lines.forEach((l) => { if (!byMaker.has(l.product.maker_id)) byMaker.set(l.product.maker_id, []); byMaker.get(l.product.maker_id).push(l); });
-  byMaker.forEach((lines, makerId) => {
-    const vo = { id: newId('vo'), order_id: order.id, maker_id: makerId, status: 'new', maker_total: 0, service_fee_total: 0, buyer_total: 0, courier: null, tracking_number: null, shipped_at: null, delivered_at: null, created_at: order.placed_at };
-    lines.forEach((l) => {
-      const rate = feeRateFor(db.makerType(makerId));
-      const item = Object.assign({ id: newId('oi'), vendor_order_id: vo.id, product_id: l.product.id, product_name: l.product.name, quantity: l.quantity, unit_maker_price: l.product.maker_price, service_fee_rate: rate }, orderLine(l.product.maker_price, rate, l.quantity));
-      db.orderItems.push(item);
-      vo.maker_total += item.line_maker_total;
-      vo.service_fee_total += item.line_service_fee;
-      vo.buyer_total += item.line_buyer_total;
-      db.products.find((p) => p.id === l.product.id).stock_quantity -= l.quantity;   // reduce stock
+  try {
+    const order = await sql.tx(async (q) => {
+      // Lock the products and check stock again inside the transaction.
+      const ids = summary.lines.map((l) => l.product_id);
+      const locked = await q('select id, name, stock_quantity, maker_id, maker_price, service_fee_rate from products where id = any($1::uuid[]) for update', [ids]);
+      for (const l of summary.lines) {
+        const p = locked.find((x) => x.id === l.product_id);
+        if (!p || p.stock_quantity < l.quantity) throw new CheckoutError('Only ' + (p ? p.stock_quantity : 0) + ' left of “' + l.product.name + '”. Please update your cart.');
+      }
+      const [{ max }] = await q("select coalesce(max(substring(order_number from 4)::int), 10000) as max from orders where order_number ~ '^AS-[0-9]+$'");
+      const promoOk = summary.promo && summary.promo.ok && summary.discount > 0;
+      const [o] = await q(`insert into orders (order_number, buyer_id, shipping_address, shipping_method, shipping_fee, promo_code_id, discount_amount)
+                           values ($1, $2, $3, $4, $5, $6, $7) returning *`,
+      ['AS-' + (Number(max) + 1), buyerId, JSON.stringify(address), shippingMethod, summary.shippingFee, promoOk ? summary.promo.id : null, promoOk ? summary.discount : 0]);
+      // One parcel (vendor order) per maker, with a snapshot of the name, maker price and fee rate (BR-03, BR-04, BR-22).
+      const makers = [...new Set(locked.map((p) => p.maker_id))];
+      for (const makerId of makers) {
+        const [vo] = await q('insert into vendor_orders (order_id, maker_id) values ($1, $2) returning id', [o.id, makerId]);
+        for (const l of summary.lines.filter((x) => locked.find((p) => p.id === x.product_id).maker_id === makerId)) {
+          const p = locked.find((x) => x.id === l.product_id);
+          await q('insert into order_items (vendor_order_id, product_id, product_name, quantity, unit_maker_price, service_fee_rate) values ($1, $2, $3, $4, $5, $6)',
+            [vo.id, p.id, p.name, l.quantity, p.maker_price, p.service_fee_rate]);
+          await q('update products set stock_quantity = stock_quantity - $2 where id = $1', [p.id, l.quantity]);
+        }
+      }
+      const [tot] = await q('update orders set items_total = (select coalesce(sum(buyer_total), 0) from vendor_orders where order_id = $1) where id = $1 returning *', [o.id]);
+      if (promoOk) await q('update promo_codes set used_count = used_count + 1 where id = $1', [summary.promo.id]);
+      await q(`insert into payments (order_id, method, provider, provider_reference, wallet_phone, amount) values ($1, $2, $3, $4, $5, $6)`,
+        [o.id, paymentMethod, paymentMethod === 'fawry' ? 'fawry' : 'paymob', paymentMethod === 'fawry' ? fawryReference() : paymobReference(),
+          paymentMethod === 'mobile_wallet' ? store.normPhone(walletPhone) : null, tot.grand_total]);   // BR-10: only the wallet phone is stored
+      await q('delete from cart_items where user_id = $1', [buyerId]);
+      return tot;
     });
-    db.vendorOrders.push(vo);
-  });
-  if (summary.promo && summary.promo.ok && summary.discount > 0) {
-    const code = findPromo(summary.promo.code);
-    order.promo_code_id = code.id;
-    code.used_count += 1;
-    db.promoUses.push({ promo_code_id: code.id, buyer_id: buyerId, order_id: order.id });
+    return { order };
+  } catch (e) {
+    if (e instanceof CheckoutError) return { error: e.message };
+    throw e;
   }
-  db.orders.push(order);
-  db.payments.push({
-    id: newId('pay'), order_id: order.id, method: paymentMethod,
-    provider: paymentMethod === 'fawry' ? 'fawry' : 'paymob',
-    provider_reference: paymentMethod === 'fawry' ? fawryReference() : paymobReference(),
-    wallet_phone: paymentMethod === 'mobile_wallet' ? store.normPhone(walletPhone) : null,   // BR-10: only the wallet phone is stored
-    amount: order.grand_total, status: 'pending', paid_at: null, created_at: now(),
-  });
-  db.cartItems.splice(0, db.cartItems.length, ...db.cartItems.filter((c) => c.user_id !== buyerId));   // clear the cart
-  return { order };
 }
 
 // ---------- payments ----------
-const latestPayment = (orderId) => db.payments.filter((p) => p.order_id === orderId).sort(byNewest('created_at'))[0] || null;
-const findOrderByNumber = (number) => db.orders.find((o) => o.order_number === number) || null;
-const buyerOrder = (buyerId, number) => { const o = findOrderByNumber(number); return o && o.buyer_id === buyerId ? o : null; };
-
-function markOrderPaid(order, payment) {
-  payment.status = 'succeeded';
-  payment.paid_at = now();
-  order.status = 'paid';
-}
+const latestPayment = (orderId, q) => (q ? q('select * from payments where order_id = $1 order by created_at desc, ctid desc limit 1', [orderId]).then((r) => r[0] || null)
+  : sql.one('select * from payments where order_id = $1 order by created_at desc, ctid desc limit 1', [orderId]));
+const findOrderByNumber = (number) => sql.one('select * from orders where order_number = $1', [String(number || '')]);
+async function buyerOrder(buyerId, number) { const o = await findOrderByNumber(number); return o && o.buyer_id === buyerId ? o : null; }
+const markOrderPaid = async (q, orderId, paymentId) => {
+  await q("update payments set status = 'succeeded', paid_at = now() where id = $1", [paymentId]);
+  await q("update orders set status = 'paid' where id = $1", [orderId]);
+};
 
 // Card: a new attempt is started on the secure card page (UC-16). A declined card leaves the order awaiting payment.
-function startCardAttempt(order) {
-  if (order.status !== 'pending_payment') return null;
-  const last = latestPayment(order.id);
-  if (last && last.method === 'card' && last.status === 'pending') return last;
-  if (last && last.status === 'pending') last.status = 'failed';   // close an open wallet / Fawry request
-  const pay = { id: newId('pay'), order_id: order.id, method: 'card', provider: 'paymob', provider_reference: paymobReference(), wallet_phone: null, amount: order.grand_total, status: 'pending', paid_at: null, created_at: now() };
-  db.payments.push(pay);
-  return pay;
+async function startCardAttempt(order, q0) {
+  const run = async (q) => {
+    const [o] = await q('select * from orders where id = $1', [order.id]);
+    if (o.status !== 'pending_payment') return null;
+    const last = await latestPayment(o.id, q);
+    if (last && last.method === 'card' && last.status === 'pending') return last;
+    if (last && last.status === 'pending') await q("update payments set status = 'failed' where id = $1", [last.id]);   // close an open wallet / Fawry request
+    const [pay] = await q("insert into payments (order_id, method, provider, provider_reference, amount, created_at) values ($1, 'card', 'paymob', $2, $3, clock_timestamp()) returning *", [o.id, paymobReference(), o.grand_total]);
+    return pay;
+  };
+  return q0 ? run(q0) : sql.tx(run);
 }
 // The card details are checked by the (simulated) gateway and never stored (BR-10). Test card 4000 0000 0000 0002 is declined.
 const DECLINED_TEST_CARD = '4000000000000002';
-function payByCard(order, cardNumber) {
-  const pay = startCardAttempt(order);
-  if (!pay) return { error: 'This order does not need a payment.' };
-  if (String(cardNumber).replace(/\D/g, '') === DECLINED_TEST_CARD) { pay.status = 'failed'; return { declined: true }; }
-  markOrderPaid(order, pay);
-  return { ok: true };
+async function payByCard(order, cardNumber) {
+  return sql.tx(async (q) => {
+    const pay = await startCardAttempt(order, q);
+    if (!pay) return { error: 'This order does not need a payment.' };
+    if (String(cardNumber).replace(/\D/g, '') === DECLINED_TEST_CARD) { await q("update payments set status = 'failed' where id = $1", [pay.id]); return { declined: true }; }
+    await markOrderPaid(q, order.id, pay.id);
+    return { ok: true };
+  });
 }
 // Mobile wallet: the request is sent to the wallet phone; the buyer approves it in the wallet app (simulated).
-function confirmWallet(order) {
-  const pay = latestPayment(order.id);
-  if (order.status !== 'pending_payment' || !pay || pay.method !== 'mobile_wallet' || pay.status !== 'pending') return false;
-  markOrderPaid(order, pay);
-  return true;
+async function confirmWallet(order) {
+  return sql.tx(async (q) => {
+    const pay = await latestPayment(order.id, q);
+    const [o] = await q('select status from orders where id = $1', [order.id]);
+    if (o.status !== 'pending_payment' || !pay || pay.method !== 'mobile_wallet' || pay.status !== 'pending') return false;
+    await markOrderPaid(q, order.id, pay.id);
+    return true;
+  });
 }
 // UC-54: a new Fawry code when the 48-hour code expired without payment.
-function renewFawryCode(order) {
-  const pay = latestPayment(order.id);
-  if (order.status !== 'pending_payment' || !pay || !rules.isFawryExpired(pay)) return null;
-  pay.status = 'failed';
-  const fresh = { id: newId('pay'), order_id: order.id, method: 'fawry', provider: 'fawry', provider_reference: fawryReference(), wallet_phone: null, amount: order.grand_total, status: 'pending', paid_at: null, created_at: now() };
-  db.payments.push(fresh);
-  return fresh;
+async function renewFawryCode(order) {
+  return sql.tx(async (q) => {
+    const pay = await latestPayment(order.id, q);
+    const [o] = await q('select * from orders where id = $1', [order.id]);
+    if (o.status !== 'pending_payment' || !pay || !rules.isFawryExpired(pay)) return null;
+    await q("update payments set status = 'failed' where id = $1", [pay.id]);
+    const [fresh] = await q("insert into payments (order_id, method, provider, provider_reference, amount, created_at) values ($1, 'fawry', 'fawry', $2, $3, clock_timestamp()) returning *", [o.id, fawryReference(), o.grand_total]);
+    return fresh;
+  });
 }
-// UC-42: the Administrator confirms a Fawry payment (pending → succeeded; order becomes paid).
-function confirmFawry(paymentId) {
-  const pay = db.payments.find((p) => p.id === paymentId);
-  if (!pay || pay.method !== 'fawry' || pay.status !== 'pending' || rules.isFawryExpired(pay)) return null;
-  const order = db.orders.find((o) => o.id === pay.order_id);
-  if (order.status !== 'pending_payment') return null;
-  markOrderPaid(order, pay);
-  return order;
+// UC-42: the Administrator confirms a Fawry payment (pending → succeeded; the order becomes paid).
+async function confirmFawry(paymentId) {
+  if (!isUuid(paymentId)) return null;
+  return sql.tx(async (q) => {
+    const [pay] = await q('select * from payments where id = $1 for update', [paymentId]);
+    if (!pay || pay.method !== 'fawry' || pay.status !== 'pending' || rules.isFawryExpired(pay)) return null;
+    const [o] = await q('select * from orders where id = $1', [pay.order_id]);
+    if (o.status !== 'pending_payment') return null;
+    await markOrderPaid(q, o.id, pay.id);
+    return o;
+  });
 }
 
 // ---------- order views ----------
-function orderView(order) {
-  const parcels = db.vendorOrders.filter((v) => v.order_id === order.id).map((vo) => {
-    const maker = store.findUserById(vo.maker_id);
-    const items = db.orderItems.filter((i) => i.vendor_order_id === vo.id).map((i) => {
-      const p = db.products.find((x) => x.id === i.product_id);
-      const img = p && (p.media || []).find((m) => m.media_type === 'image');
-      const review = db.reviews.find((r) => r.order_item_id === i.id) || null;
-      return Object.assign({}, i, { image: img ? img.url : null, product_published: !!p && p.status === 'published', review, can_rate: vo.status === 'delivered' && !review });
-    });
-    return Object.assign({}, vo, {
-      maker_name: maker.full_name, maker_type: db.makerType(vo.maker_id), items,
-      can_report_damage: rules.canReportDamage(vo), damage_deadline: rules.damageDeadline(vo),
-      payout: db.makerPayouts.find((m) => m.vendor_order_id === vo.id) || null,
-    });
-  });
-  const payment = latestPayment(order.id);
-  const promo = order.promo_code_id ? db.promoCodes.find((c) => c.id === order.promo_code_id) : null;
-  const buyer = store.findUserById(order.buyer_id);
+async function orderView(order) {
+  const vos = await sql.query(`select vo.*, u.full_name as maker_name, mp.maker_type from vendor_orders vo join users u on u.id = vo.maker_id
+                               join maker_profiles mp on mp.user_id = vo.maker_id where vo.order_id = $1 order by u.full_name`, [order.id]);
+  const items = await sql.query(`select oi.*, p.status as product_status,
+                                   (select m.url from product_media m where m.product_id = oi.product_id and m.media_type = 'image' order by m.sort_order limit 1) as image,
+                                   (select row_to_json(r) from product_reviews r where r.order_item_id = oi.id) as review
+                                 from order_items oi left join products p on p.id = oi.product_id
+                                 where oi.vendor_order_id = any($1::uuid[]) order by oi.product_name`, [vos.map((v) => v.id)]);
+  const payouts = await sql.query('select * from maker_payouts where vendor_order_id = any($1::uuid[])', [vos.map((v) => v.id)]);
+  const parcels = vos.map((vo) => Object.assign(vo, {
+    items: items.filter((i) => i.vendor_order_id === vo.id).map((i) => Object.assign(i, { product_published: i.product_status === 'published', can_rate: vo.status === 'delivered' && !i.review })),
+    can_report_damage: rules.canReportDamage(vo), damage_deadline: rules.damageDeadline(vo),
+    payout: payouts.find((m) => m.vendor_order_id === vo.id) || null,
+  }));
+  const payment = await latestPayment(order.id);
+  const promo = order.promo_code_id ? await sql.one('select code from promo_codes where id = $1', [order.promo_code_id]) : null;
+  const buyer = await sql.one('select full_name from users where id = $1', [order.buyer_id]);
   return Object.assign({}, order, {
     parcels, payment, promo_code: promo ? promo.code : null, buyer_name: buyer ? buyer.full_name : '',
     shown_status: rules.shownStatus(order, parcels),
@@ -224,137 +226,147 @@ function orderView(order) {
     fawry: payment && payment.method === 'fawry' ? { code: payment.provider_reference, expires_at: rules.fawryExpiresAt(payment), expired: rules.isFawryExpired(payment) } : null,
   });
 }
-const listBuyerOrders = (buyerId) => db.orders.filter((o) => o.buyer_id === buyerId).sort(byNewest('placed_at')).map(orderView);
+async function listBuyerOrders(buyerId) {
+  const rows = await sql.query('select * from orders where buyer_id = $1 order by placed_at desc', [buyerId]);
+  const out = [];
+  for (const o of rows) out.push(await orderView(o));
+  return out;
+}
 
 // ---------- cancel (UC-55, BR-15, AD-6, SD-6) ----------
-function cancelOrder(order, reason) {
-  const parcels = db.vendorOrders.filter((v) => v.order_id === order.id);
-  if (!rules.canCancel(order, parcels)) return false;
-  order.status = 'cancelled';
-  order.cancelled_at = now();
-  order.cancel_reason = reason || 'Canceled by the buyer before shipping.';
-  parcels.forEach((vo) => {
-    vo.status = 'cancelled';
-    db.orderItems.filter((i) => i.vendor_order_id === vo.id).forEach((i) => {
-      const p = db.products.find((x) => x.id === i.product_id);
-      if (p) p.stock_quantity += i.quantity;   // return the stock
-    });
+async function cancelOrder(order, reason) {
+  return sql.tx(async (q) => {
+    const [o] = await q('select * from orders where id = $1 for update', [order.id]);
+    const parcels = await q('select * from vendor_orders where order_id = $1', [o.id]);
+    if (!rules.canCancel(o, parcels)) return false;
+    await q("update orders set status = 'cancelled', cancelled_at = now(), cancel_reason = $2 where id = $1", [o.id, reason || 'Canceled by the buyer before shipping.']);
+    await q("update vendor_orders set status = 'cancelled' where order_id = $1", [o.id]);
+    await q(`update products p set stock_quantity = p.stock_quantity + x.qty
+             from (select oi.product_id, sum(oi.quantity) as qty from order_items oi join vendor_orders vo on vo.id = oi.vendor_order_id where vo.order_id = $1 group by oi.product_id) x
+             where p.id = x.product_id`, [o.id]);   // return the stock
+    await q("update payments set status = case when status = 'succeeded' then 'refunded'::payment_status else 'failed'::payment_status end where order_id = $1 and status in ('succeeded', 'pending')", [o.id]);
+    if (o.promo_code_id) await q('update promo_codes set used_count = greatest(used_count - 1, 0) where id = $1', [o.promo_code_id]);   // the buyer may use it again
+    return true;
   });
-  db.payments.filter((p) => p.order_id === order.id).forEach((p) => {
-    if (p.status === 'succeeded') p.status = 'refunded';   // refunded to the original method
-    else if (p.status === 'pending') p.status = 'failed';  // unpaid request closed
-  });
-  if (order.promo_code_id) {   // the buyer may use the code again
-    const code = db.promoCodes.find((c) => c.id === order.promo_code_id);
-    if (code && code.used_count > 0) code.used_count -= 1;
-    const i = db.promoUses.findIndex((u) => u.order_id === order.id);
-    if (i >= 0) db.promoUses.splice(i, 1);
-  }
-  return true;
 }
 
 // ---------- damaged piece (UC-56, BR-16): stored as a Contact Us message for the Aseel team ----------
-function reportDamage(order, vendorOrderId, { orderItemId, note, photoUrl, buyer }) {
-  const vo = db.vendorOrders.find((v) => v.id === vendorOrderId && v.order_id === order.id);
+async function reportDamage(order, vendorOrderId, { orderItemId, note, photoUrl, buyer }) {
+  if (!isUuid(vendorOrderId) || !isUuid(orderItemId)) return null;
+  const vo = await sql.one('select vo.*, u.full_name as maker_name from vendor_orders vo join users u on u.id = vo.maker_id where vo.id = $1 and vo.order_id = $2', [vendorOrderId, order.id]);
   if (!vo || !rules.canReportDamage(vo)) return null;
-  const item = db.orderItems.find((i) => i.id === orderItemId && i.vendor_order_id === vo.id);
+  const item = await sql.one('select * from order_items where id = $1 and vendor_order_id = $2', [orderItemId, vo.id]);
   if (!item) return null;
-  const maker = store.findUserById(vo.maker_id);
-  const message = 'Damaged piece report — order ' + order.order_number + ', parcel from ' + maker.full_name +
+  const message = 'Damaged piece report — order ' + order.order_number + ', parcel from ' + vo.maker_name +
     ' (' + (vo.courier || '') + ' ' + (vo.tracking_number || '') + '), item: ' + item.product_name + '.\n' +
-    'Photo: ' + photoUrl + '\n' + 'Buyer\'s note: ' + (note || '—');
+    'Photo: ' + photoUrl + '\n' + "Buyer's note: " + (note || '—');
   return store.addContactMessage({ user_id: buyer.id, name: buyer.full_name, email: buyer.email || (buyer.phone + '@phone.aseel'), message });
 }
 
 // ---------- ratings (UC-51, BR-12) ----------
-function rateItem(order, orderItemId, buyerId, rating, comment) {
-  const item = db.orderItems.find((i) => i.id === orderItemId);
-  if (!item) return { error: 'Item not found.' };
-  const vo = db.vendorOrders.find((v) => v.id === item.vendor_order_id);
-  if (!vo || vo.order_id !== order.id) return { error: 'Item not found.' };
-  if (vo.status !== 'delivered') return { error: 'You can rate a piece after it is delivered.' };
-  if (db.reviews.some((r) => r.order_item_id === item.id)) return { error: 'You have already rated this piece.' };
+async function rateItem(order, orderItemId, buyerId, rating, comment) {
+  if (!isUuid(orderItemId)) return { error: 'Item not found.' };
+  const item = await sql.one('select oi.*, vo.status as parcel_status, vo.order_id from order_items oi join vendor_orders vo on vo.id = oi.vendor_order_id where oi.id = $1', [orderItemId]);
+  if (!item || item.order_id !== order.id) return { error: 'Item not found.' };
+  if (item.parcel_status !== 'delivered') return { error: 'You can rate a piece after it is delivered.' };
+  if (await sql.one('select 1 as x from product_reviews where order_item_id = $1', [item.id])) return { error: 'You have already rated this piece.' };
   const r = parseInt(rating, 10);
   if (!(r >= 1 && r <= 5)) return { error: 'Please choose 1 to 5 stars.' };
-  const review = { id: newId('r'), order_item_id: item.id, product_id: item.product_id, buyer_id: buyerId, rating: r, comment: String(comment || '').trim().slice(0, 1000) || null, created_at: now() };
-  db.reviews.push(review);
-  return { review };
+  const review = await sql.one('insert into product_reviews (order_item_id, product_id, buyer_id, rating, comment) values ($1, $2, $3, $4, $5) on conflict (order_item_id) do nothing returning *',
+    [item.id, item.product_id, buyerId, r, String(comment || '').trim().slice(0, 1000) || null]);
+  return review ? { review } : { error: 'You have already rated this piece.' };
 }
 
 // ---------- the maker's parcels (UC-18, UC-25, AD-4) ----------
-function makerParcels(makerId) {
-  return db.vendorOrders.filter((v) => v.maker_id === makerId).map((vo) => {
-    const order = db.orders.find((o) => o.id === vo.order_id);
-    const items = db.orderItems.filter((i) => i.vendor_order_id === vo.id);
-    const buyer = store.findUserById(order.buyer_id);
-    return Object.assign({}, vo, {
-      order_number: order.order_number, order_status: order.status, placed_at: order.placed_at,
-      shipping_method: order.shipping_method, ship_to: order.shipping_address, buyer_name: buyer ? buyer.full_name : '',
-      items, payout: db.makerPayouts.find((m) => m.vendor_order_id === vo.id) || null,
-      awaiting_payment: order.status === 'pending_payment',
-      can_prepare: order.status === 'paid' && vo.status === 'new',
-      can_ship: order.status === 'paid' && (vo.status === 'new' || vo.status === 'preparing'),
-    });
-  }).sort(byNewest('placed_at'));
+async function makerParcels(makerId) {
+  const vos = await sql.query(`select vo.*, o.order_number, o.status as order_status, o.placed_at, o.shipping_method, o.shipping_address as ship_to, u.full_name as buyer_name
+                               from vendor_orders vo join orders o on o.id = vo.order_id join users u on u.id = o.buyer_id
+                               where vo.maker_id = $1 order by o.placed_at desc`, [makerId]);
+  const ids = vos.map((v) => v.id);
+  const items = await sql.query('select * from order_items where vendor_order_id = any($1::uuid[]) order by product_name', [ids]);
+  const payouts = await sql.query('select * from maker_payouts where vendor_order_id = any($1::uuid[])', [ids]);
+  return vos.map((vo) => Object.assign(vo, {
+    items: items.filter((i) => i.vendor_order_id === vo.id),
+    payout: payouts.find((m) => m.vendor_order_id === vo.id) || null,
+    awaiting_payment: vo.order_status === 'pending_payment',
+    can_prepare: vo.order_status === 'paid' && vo.status === 'new',
+    can_ship: vo.order_status === 'paid' && (vo.status === 'new' || vo.status === 'preparing'),
+  }));
 }
-function makerParcel(makerId, voId) { return makerParcels(makerId).find((p) => p.id === voId) || null; }
-function markPreparing(makerId, voId) {
-  const p = makerParcel(makerId, voId);
+async function makerParcel(makerId, voId) { return isUuid(voId) ? (await makerParcels(makerId)).find((p) => p.id === voId) || null : null; }
+async function markPreparing(makerId, voId) {
+  const p = await makerParcel(makerId, voId);
   if (!p || !p.can_prepare) return false;
-  db.vendorOrders.find((v) => v.id === voId).status = 'preparing';
+  await sql.query("update vendor_orders set status = 'preparing' where id = $1", [voId]);
   return true;
 }
-function markShipped(makerId, voId, courier, tracking) {
-  const p = makerParcel(makerId, voId);
+async function markShipped(makerId, voId, courier, tracking) {
+  const p = await makerParcel(makerId, voId);
   if (!p || !p.can_ship) return false;
-  Object.assign(db.vendorOrders.find((v) => v.id === voId), { status: 'shipped', courier, tracking_number: tracking, shipped_at: now() });
+  await sql.query("update vendor_orders set status = 'shipped', courier = $2, tracking_number = $3, shipped_at = now() where id = $1", [voId, courier, tracking]);
   return true;
 }
 
 // ---------- delivery, payouts and the weekly transfer (UC-43 .. UC-45, AD-4, SD-5) ----------
-function markDelivered(voId) {
-  const vo = db.vendorOrders.find((v) => v.id === voId);
-  if (!vo || vo.status !== 'shipped') return null;
-  vo.status = 'delivered';
-  vo.delivered_at = now();
-  markLate(db.fundingInstallments);
-  const payout = { id: newId('mp'), maker_id: vo.maker_id, vendor_order_id: vo.id, gross_amount: vo.maker_total, installment_deduction: 0, net_amount: vo.maker_total, paid_at: null, created_at: now() };
-  collectDueInstallments(db, payout);
-  db.makerPayouts.push(payout);
-  return payout;
-}
-function payoutView(m) {
-  const vo = db.vendorOrders.find((v) => v.id === m.vendor_order_id);
-  const order = db.orders.find((o) => o.id === vo.order_id);
-  const sunday = rules.nextSunday();
-  return Object.assign({}, m, {
-    order_number: order.order_number, delivered_at: vo.delivered_at, maker_name: store.findUserById(m.maker_id).full_name,
-    eligible: !m.paid_at && rules.payoutEligible(vo.delivered_at, sunday),
-    payout_date: m.paid_at ? new Date(m.paid_at) : (rules.payoutEligible(vo.delivered_at, sunday) ? sunday : new Date(sunday.getTime() + 7 * 86400000)),
-    installments: db.fundingInstallments.filter((i) => i.payout_id === m.id),
+// One transaction: parcel delivered → overdue installments late → payout created → due installments collected (whole only, BR-06).
+async function markDelivered(voId) {
+  if (!isUuid(voId)) return null;
+  return sql.tx(async (q) => {
+    const [vo] = await q("update vendor_orders set status = 'delivered', delivered_at = now() where id = $1 and status = 'shipped' returning *", [voId]);
+    if (!vo) return null;
+    await markLate(q);
+    const [payout] = await q('insert into maker_payouts (maker_id, vendor_order_id, gross_amount) values ($1, $2, $3) returning *', [vo.maker_id, vo.id, vo.maker_total]);
+    const fundingRequests = await q("select id, maker_id, status from funding_requests where maker_id = $1 and status = 'repaying'", [vo.maker_id]);
+    const fundingInstallments = await q('select * from funding_installments where request_id = any($1::uuid[])', [fundingRequests.map((r) => r.id)]);
+    const before = JSON.stringify(fundingInstallments);
+    const tables = { fundingRequests, fundingInstallments };
+    collectDueInstallments(tables, payout);
+    if (JSON.stringify(fundingInstallments) !== before) {
+      for (const i of fundingInstallments.filter((x) => x.payout_id === payout.id)) {
+        await q("update funding_installments set status = 'paid', paid_at = now(), payout_id = $2 where id = $1", [i.id, payout.id]);
+      }
+      for (const r of fundingRequests.filter((x) => x.status === 'repaid')) await q("update funding_requests set status = 'repaid' where id = $1", [r.id]);
+    }
+    const [saved] = await q('update maker_payouts set installment_deduction = $2 where id = $1 returning *', [payout.id, payout.installment_deduction]);
+    return saved;
   });
 }
-const listPayouts = (makerId) => db.makerPayouts.filter((m) => !makerId || m.maker_id === makerId).sort(byNewest('created_at')).map(payoutView);
-function markPayoutPaid(payoutId) {
-  const m = db.makerPayouts.find((x) => x.id === payoutId);
-  if (!m || m.paid_at || !payoutView(m).eligible) return null;
-  m.paid_at = now();
-  return m;
+
+async function listPayouts(makerId) {
+  const rows = await sql.query(`select m.*, vo.delivered_at, o.order_number, u.full_name as maker_name,
+                                  (select coalesce(json_agg(row_to_json(i) order by i.installment_no), '[]'::json) from funding_installments i where i.payout_id = m.id) as installments
+                                from maker_payouts m join vendor_orders vo on vo.id = m.vendor_order_id join orders o on o.id = vo.order_id join users u on u.id = m.maker_id
+                                where ($1::uuid is null or m.maker_id = $1) order by vo.delivered_at desc`, [makerId || null]);
+  const sunday = rules.nextSunday();
+  return rows.map((m) => Object.assign(m, {
+    eligible: !m.paid_at && rules.payoutEligible(m.delivered_at, sunday),
+    payout_date: m.paid_at ? new Date(m.paid_at) : (rules.payoutEligible(m.delivered_at, sunday) ? sunday : new Date(sunday.getTime() + 7 * 86400000)),
+  }));
+}
+async function markPayoutPaid(payoutId) {
+  if (!isUuid(payoutId)) return null;
+  const m = (await listPayouts()).find((x) => x.id === payoutId);
+  if (!m || !m.eligible) return null;
+  return sql.one('update maker_payouts set paid_at = now() where id = $1 and paid_at is null returning *', [payoutId]);
 }
 
 // ---------- admin lists ----------
-const listAllOrders = () => db.orders.slice().sort(byNewest('placed_at')).map(orderView);
-function pendingFawryPayments() {
-  return db.payments.filter((p) => p.method === 'fawry' && p.status === 'pending').map((p) => {
-    const order = db.orders.find((o) => o.id === p.order_id);
-    return Object.assign({}, p, { order_number: order.order_number, buyer_name: store.findUserById(order.buyer_id).full_name, expires_at: rules.fawryExpiresAt(p), expired: rules.isFawryExpired(p) });
-  }).sort(byNewest('created_at'));
+async function listAllOrders() {
+  const rows = await sql.query('select * from orders order by placed_at desc');
+  const out = [];
+  for (const o of rows) out.push(await orderView(o));
+  return out;
+}
+async function pendingFawryPayments() {
+  const rows = await sql.query(`select p.*, o.order_number, u.full_name as buyer_name from payments p join orders o on o.id = p.order_id join users u on u.id = o.buyer_id
+                                where p.method = 'fawry' and p.status = 'pending' order by p.created_at desc`);
+  return rows.map((p) => Object.assign(p, { expires_at: rules.fawryExpiresAt(p), expired: rules.isFawryExpired(p) }));
 }
 
 module.exports = {
-  DECLINED_TEST_CARD,
+  DECLINED_TEST_CARD, markLate, byNewest,
   cartLines, cartSummary, setCartQuantity, removeFromCart, findPromo,
-  listAddresses, saveAddress, setDefaultAddress,
+  listAddresses, saveAddress,
   placeOrder, latestPayment, findOrderByNumber, buyerOrder, startCardAttempt, payByCard, confirmWallet, renewFawryCode, confirmFawry,
   orderView, listBuyerOrders, cancelOrder, reportDamage, rateItem,
   makerParcels, makerParcel, markPreparing, markShipped,

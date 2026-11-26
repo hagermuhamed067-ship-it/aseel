@@ -1,21 +1,28 @@
-// Test helpers: start the app on a free port with fresh mock data, and a small HTTP client that keeps the session cookie.
-// `node --test` runs every test file in its own process, so each file starts from the original mock data.
+// Test helpers: start the app on a free port with a fresh in-memory PostgreSQL (PGlite) database loaded with the demo data,
+// and a small HTTP client that keeps the session cookie.
+// `node --test` runs every test file in its own process, so each file starts from the original demo data.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const DEMO_PASSWORD = require('../data/mock/users').DEMO_PASSWORD;
+const { uid } = require('../db/ids');
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
 async function startServer() {
   process.env.UPLOADS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aseel-uploads-'));
+  delete process.env.DATABASE_URL;
+  process.env.PGLITE_DIR = 'memory://';
+  await require('../lib/sql').connect();
   const app = require('../server');
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   const base = 'http://127.0.0.1:' + server.address().port;
   return {
     base,
     close: () => new Promise((resolve) => {
-      server.close(() => {
+      server.close(async () => {
         fs.rmSync(process.env.UPLOADS_DIR, { recursive: true, force: true });
+        await require('../lib/sql').close();
         resolve();
       });
       server.closeAllConnections();
@@ -52,4 +59,5 @@ const htmlTag = (html) => (html.match(/<html[^>]*>/) || [''])[0];
 // Tiny valid-looking file bodies for upload tests.
 const JPEG = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10];
 
-module.exports = { startServer, client, flashOf, errorsOf, htmlTag, JPEG, DEMO_PASSWORD };
+// The uuid of a demo record from its mock id, e.g. uid('qena-clay-water-jug'), and a regex part that matches any uuid.
+module.exports = { startServer, client, flashOf, errorsOf, htmlTag, JPEG, DEMO_PASSWORD, uid, UUID };

@@ -1,7 +1,7 @@
 // Cart, promo codes, checkout, payments and orders (UC-12 .. UC-17, UC-50, UC-51, UC-54 .. UC-56; BR-03, BR-04, BR-10 .. BR-18; AD-3, AD-6).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, client, flashOf, errorsOf, JPEG } = require('./helpers');
+const { startServer, client, flashOf, errorsOf, JPEG, uid, UUID } = require('./helpers');
 
 let srv;
 before(async () => { srv = await startServer(); });
@@ -20,13 +20,13 @@ test('promo codes (UC-50, BR-11, BR-18)', async () => {
 
   const n = client(srv.base);
   await n.post('/register', { role: 'buyer', full_name: 'New Buyer', contact: 'newbuyer@test.com', password: 'longpass1', confirm: 'longpass1', agree: '1' });
-  await n.post('/cart/add', { product_id: 'olive-moon-vase', quantity: '1' });
+  await n.post('/cart/add', { product_id: uid('olive-moon-vase'), quantity: '1' });
   r = await n.follow(await n.post('/cart/promo', { code: 'WELCOME10' }));
   assert.ok(r.text.includes('WELCOME10 applied'), 'first-order code for a new buyer');
 
   const l = client(srv.base);
   await l.login('laila@aseel.test');
-  await l.post('/cart/add', { product_id: 'olive-moon-vase', quantity: '1' });
+  await l.post('/cart/add', { product_id: uid('olive-moon-vase'), quantity: '1' });
   r = await l.follow(await l.post('/cart/promo', { code: 'WELCOME10' }));
   assert.ok(flashOf(r.text).includes('first order only'));
 });
@@ -35,7 +35,7 @@ test('checkout with a declined then approved card, then cancel (AD-3, AD-6, BR-1
   const b = client(srv.base);
   await b.login('salma@aseel.test');
   await b.post('/cart/promo', { code: 'HERITAGE100' });
-  await b.post('/cart/update', { product_id: 'heart-cutting-board', quantity: '1' });
+  await b.post('/cart/update', { product_id: uid('heart-cutting-board'), quantity: '1' });
   await b.post('/cart/shipping', { shipping_method: 'express' });
   assert.ok((await b.req('/checkout')).text.includes('Payment method'));
 
@@ -43,8 +43,8 @@ test('checkout with a declined then approved card, then cancel (AD-3, AD-6, BR-1
   assert.equal(r.status, 422);
   assert.ok(r.text.includes('Enter a valid phone number') && r.text.includes('phone number of your mobile wallet'), errorsOf(r.text));
 
-  r = await b.post('/checkout', { address_id: 'ad-salma', shipping_method: 'express', payment_method: 'card' });
-  assert.match(r.loc, /\/orders\/AS-\d+\/pay/);
+  r = await b.post('/checkout', { address_id: uid('ad-salma'), shipping_method: 'express', payment_method: 'card' });
+  assert.match(r.loc || '', /\/orders\/AS-\d+\/pay/, errorsOf(r.text) + flashOf(r.text));
   const num = r.loc.match(/AS-\d+/)[0];
   assert.ok((await b.req('/cart')).text.includes('Your cart is empty'));
   assert.ok((await b.req('/orders/' + num + '/pay')).text.includes('Secure payment'));
@@ -55,15 +55,15 @@ test('checkout with a declined then approved card, then cancel (AD-3, AD-6, BR-1
   assert.ok((await b.req('/orders/' + num)).text.includes('Pay now by card'), 'the order stays saved');
 
   r = await b.post('/orders/' + num + '/pay', { card_number: '4242424242424242', expiry: '12/30', cvc: '123', card_name: 'Salma Adel' });
-  assert.ok(r.loc.includes('paid=1'));
+  assert.ok((r.loc || '').includes('paid=1'));
   r = await b.req('/orders/' + num + '?paid=1');
   assert.ok(r.text.includes('HERITAGE100') && r.text.includes('EGP 150'));
   assert.equal((r.text.match(/Parcel \d · from/g) || []).length, 3, 'one parcel per maker (BR-04)');
 
   r = await b.follow(await b.post('/orders/' + num + '/cancel', {}));
   assert.ok(r.text.includes('This order was canceled') && r.text.includes('Refunded'));
-  await b.post('/cart/add', { product_id: 'olive-moon-vase', quantity: '2' });
-  await b.post('/cart/add', { product_id: 'basalt-bowl-collection', quantity: '1' });
+  await b.post('/cart/add', { product_id: uid('olive-moon-vase'), quantity: '2' });
+  await b.post('/cart/add', { product_id: uid('basalt-bowl-collection'), quantity: '1' });
   r = await b.follow(await b.post('/cart/promo', { code: 'HERITAGE100' }));
   assert.ok(r.text.includes('HERITAGE100 applied'), 'the code is free again after the cancel');
 
@@ -84,8 +84,8 @@ test('orders: Fawry renewal, rating once, damage report, no cancel after shippin
 
   r = await b.req('/orders/AS-10450');
   assert.ok(r.text.includes('Rate this piece') && r.text.includes('arrived damaged'));
-  const itemId = r.text.match(/name="order_item_id" value="(oi-[^"]+)"/)[1];
-  const voId = r.text.match(/name="vendor_order_id" value="(vo-[^"]+)"/)[1];
+  const itemId = r.text.match(new RegExp('name="order_item_id" value="(' + UUID + ')"'))[1];
+  const voId = r.text.match(new RegExp('name="vendor_order_id" value="(' + UUID + ')"'))[1];
   r = await b.follow(await b.post('/orders/AS-10450/rate', { order_item_id: itemId, vendor_order_id: voId, rating: '5', comment: 'Lovely vase' }));
   assert.ok(r.text.includes('Your rating') && !r.text.includes('Rate this piece'));
   r = await b.follow(await b.post('/orders/AS-10450/rate', { order_item_id: itemId, vendor_order_id: voId, rating: '4' }));
@@ -103,8 +103,8 @@ test('orders: Fawry renewal, rating once, damage report, no cancel after shippin
 test('mobile wallet payment and order privacy', async () => {
   const l = client(srv.base);
   await l.login('laila@aseel.test');
-  await l.post('/cart/add', { product_id: 'kilim-throw', quantity: '1' });
-  let r = await l.post('/checkout', { address_id: 'ad-laila', shipping_method: 'standard', payment_method: 'mobile_wallet', wallet_phone: '01112345678' });
+  await l.post('/cart/add', { product_id: uid('kilim-throw'), quantity: '1' });
+  let r = await l.post('/checkout', { address_id: uid('ad-laila'), shipping_method: 'standard', payment_method: 'mobile_wallet', wallet_phone: '01112345678' });
   const num = r.loc.match(/AS-\d+/)[0];
   assert.ok((await l.req('/orders/' + num)).text.includes('We sent a payment request'));
   r = await l.follow(await l.post('/orders/' + num + '/wallet-confirm', {}));

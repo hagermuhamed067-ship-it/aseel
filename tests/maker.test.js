@@ -1,7 +1,7 @@
 // Vendor (Artisan) Portal (UC-18 .. UC-31, UC-57; BR-01, BR-02, BR-09, BR-20; AD-2, AD-4, AD-5).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, client, flashOf, errorsOf, JPEG } = require('./helpers');
+const { startServer, client, flashOf, errorsOf, JPEG, uid, UUID } = require('./helpers');
 
 let srv;
 before(async () => { srv = await startServer(); });
@@ -30,19 +30,21 @@ test('add a product: validation, fee on top, publish and archive (SD-2)', async 
     name: 'Small Qena Cup', category_id: '1', stock_quantity: '5', maker_price: '200', action: 'publish',
     pricing_materials: '60', pricing_hours: '2', pricing_hour_rate: '40', pricing_packaging: '10', pricing_margin: '25',
   }, [{ field: 'photos', name: 'cup.jpg', type: 'image/jpeg', bytes: JPEG }]);
-  assert.match(r.loc || '', /\/artisan\/products\/small-qena-cup\/edit/, errorsOf(r.text));
+  const id = ((r.loc || '').match(new RegExp('/artisan/products/(' + UUID + ')/edit')) || [])[1];
+  assert.ok(id, errorsOf(r.text));
   r = await m.follow(r);
-  assert.ok(flashOf(r.text).includes('EGP 230') && flashOf(r.text).includes('EGP 200'), 'productive family: 15% added on top');
-  assert.ok((await m.req('/product/small-qena-cup')).text.includes('EGP 230'));
-  await m.post('/artisan/products/small-qena-cup/status', { status: 'archived' });
-  assert.equal((await m.req('/product/small-qena-cup')).status, 404);
+  assert.ok(flashOf(r.text).includes('EGP 230') && flashOf(r.text).includes('EGP 200'), 'productive family: 15% added on top by the database');
+  assert.ok(r.text.includes('value="25"'), 'pricing assistant inputs are saved');
+  assert.ok((await m.req('/product/' + id)).text.includes('EGP 230'));
+  await m.post('/artisan/products/' + id + '/status', { status: 'archived' });
+  assert.equal((await m.req('/product/' + id)).status, 404);
 });
 
 test('fulfil a parcel: preparing then shipped (UC-25)', async () => {
   const m = client(srv.base);
   await m.login('om.mohamed@aseel.test');
   const page = (await m.req('/artisan/orders')).text;
-  const vo = page.match(/Order AS-10477[\s\S]*?\/artisan\/orders\/(vo-[^/]+)\/preparing/)[1];
+  const vo = page.match(new RegExp('Order AS-10477[\\s\\S]*?/artisan/orders/(' + UUID + ')/preparing'))[1];
   assert.equal((await m.post('/artisan/orders/' + vo + '/preparing', {})).status, 302);
   let r = await m.follow(await m.post('/artisan/orders/' + vo + '/shipped', { courier: '', tracking_number: '' }));
   assert.ok(flashOf(r.text).includes('Enter the courier'));
@@ -55,7 +57,7 @@ test('incubator: filters and progress (UC-31)', async () => {
   await m.login('om.mohamed@aseel.test');
   const r = await m.req('/artisan/learning?topic=pricing&type=article');
   assert.ok(r.text.includes('When to raise your price') && !r.text.includes('Photographing a piece'));
-  const done = await m.follow(await m.post('/artisan/learning/l-1/progress', { progress: '100' }));
+  const done = await m.follow(await m.post('/artisan/learning/' + uid('l-1') + '/progress', { progress: '100' }));
   assert.ok(flashOf(done.text).includes('Lesson completed'));
 });
 
@@ -86,6 +88,6 @@ test('a maker answers a funder\'s question (UC-57)', async () => {
   const d = client(srv.base);
   await d.login('dina.fathy@aseel.test');
   assert.ok((await d.req('/artisan/funding')).text.includes('A funder asked for more information'));
-  const r = await d.follow(await d.post('/artisan/funding/fr-2046/reply', { reply: 'Attached the quotation; about 60 pieces a month.' }));
+  const r = await d.follow(await d.post('/artisan/funding/' + uid('fr-2046') + '/reply', { reply: 'Attached the quotation; about 60 pieces a month.' }));
   assert.ok(flashOf(r.text).includes('listed for funders again') && r.text.includes('Listed for funders'));
 });

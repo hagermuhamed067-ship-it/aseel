@@ -1,7 +1,10 @@
 // Accounts (UC-01, UC-02, UC-03, UC-48, SD-1) and public pages (UC-06 .. UC-11, UC-49).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startServer, client, flashOf, errorsOf } = require('./helpers');
+const { startServer, client, flashOf, errorsOf, uid } = require('./helpers');
+
+const JUG = uid('qena-clay-water-jug');
+const VASE = uid('olive-moon-vase');
 
 let srv;
 before(async () => { srv = await startServer(); });
@@ -12,7 +15,7 @@ test('public pages render', async () => {
   const pages = [
     ['/', 'Four crafts, one heritage.'], ['/shop', 'Choose a craft.'], ['/shop/pottery', 'Pottery'],
     ['/shop/textiles?sort=price_asc&made_by=productive_family&in_stock=1', 'Textiles'], ['/shop?q=qena', 'Results for'],
-    ['/product/qena-clay-water-jug', 'Price breakdown'], ['/exhibition', 'The Clay Room'], ['/about', 'We would love to hear from you.'],
+    ['/product/' + JUG, 'Price breakdown'], ['/exhibition', 'The Clay Room'], ['/about', 'We would love to hear from you.'],
     ['/login', 'I am joining as'], ['/register', 'Create your account'], ['/forgot-password', 'Forgot password'], ['/accessibility', 'Use Aseel your way'],
   ];
   for (const [p, text] of pages) {
@@ -22,16 +25,17 @@ test('public pages render', async () => {
   }
   assert.equal((await c.req('/nope')).status, 404);
   assert.equal((await c.req('/reset-password/bad')).status, 410);
-  assert.equal((await c.req('/product/carved-olive-spoon-set')).status, 404, 'a draft product is hidden');
+  assert.equal((await c.req('/product/' + uid('carved-olive-spoon-set'))).status, 404, 'a draft product is hidden');
+  assert.equal((await c.req('/product/not-a-uuid')).status, 404);
 });
 
 test('product page: price breakdown (BR-01), AR only with a model (BR-09), shipping 85 / 150', async () => {
   const c = client(srv.base);
-  const jug = (await c.req('/product/qena-clay-water-jug')).text;
+  const jug = (await c.req('/product/' + JUG)).text;
   assert.ok(jug.includes('EGP 1,100') && jug.includes('EGP 165') && jug.includes('EGP 1,265'));
   assert.ok(jug.includes('id="ar-open"'));
   assert.ok(jug.includes('EGP 85') && jug.includes('EGP 150'));
-  const vase = (await c.req('/product/olive-moon-vase')).text;
+  const vase = (await c.req('/product/' + VASE)).text;
   assert.ok(vase.includes('EGP 864') && vase.includes('EGP 86') && vase.includes('EGP 950') && vase.includes('10%'));
   assert.ok(!vase.includes('id="ar-open"'));
 });
@@ -65,26 +69,26 @@ test('login errors and redirects (SD-1)', async () => {
   assert.equal(r.loc, '/artisan', 'login by phone');
 
   const buyer = client(srv.base);
-  r = await buyer.post('/login', { contact: 'salma@aseel.test', password: 'Aseel@2026', next: '/product/olive-moon-vase' });
-  assert.equal(r.loc, '/product/olive-moon-vase');
+  r = await buyer.post('/login', { contact: 'salma@aseel.test', password: 'Aseel@2026', next: '/product/' + VASE });
+  assert.equal(r.loc, '/product/' + VASE);
   r = await client(srv.base).post('/login', { contact: 'salma@aseel.test', password: 'Aseel@2026', next: '//evil.com/x' });
   assert.equal(r.loc, '/x', 'next never leaves the site');
 });
 
 test('buyer actions: add to cart, favorites; visitors are sent to log in', async () => {
   const guest = client(srv.base);
-  let r = await guest.post('/cart/add', { product_id: 'olive-moon-vase' });
+  let r = await guest.post('/cart/add', { product_id: VASE });
   assert.ok(r.loc.startsWith('/login?next='));
 
   const b = client(srv.base);
   await b.login('salma@aseel.test');
   const before = (await b.req('/')).text.match(/Cart, (\d+) items?/)[1];
-  r = await b.follow(await b.post('/cart/add', { product_id: 'olive-moon-vase', quantity: '2' }));
+  r = await b.follow(await b.post('/cart/add', { product_id: VASE, quantity: '2' }));
   assert.ok(flashOf(r.text).includes('added to your cart'));
   const afterCount = (await b.req('/')).text.match(/Cart, (\d+) items?/)[1];
   assert.equal(Number(afterCount), Number(before) + 2);
-  await b.post('/favorites/olive-moon-vase', {});
-  assert.ok((await b.req('/product/olive-moon-vase')).text.includes('Saved to favorites'));
+  await b.post('/favorites/' + VASE, {});
+  assert.ok((await b.req('/product/' + VASE)).text.includes('Saved to favorites'));
 });
 
 test('register (UC-01, AD-1)', async () => {

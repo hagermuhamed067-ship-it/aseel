@@ -1,5 +1,5 @@
 // Customer Portal: cart (UC-13, UC-50), checkout (UC-14, UC-15), payment (UC-16, UC-54), orders (UC-12, UC-17, UC-51, UC-55, UC-56).
-const router = require('express').Router();
+const router = require('../lib/router')();
 const store = require('../data/store');
 const orders = require('../data/orders');
 const rules = require('../lib/order-rules');
@@ -9,35 +9,36 @@ const { uploader, handleUpload, publicUrl } = require('../lib/uploads');
 
 const buyer = requirePortal('buyer');
 const METHODS = ['card', 'mobile_wallet', 'fawry'];
-const shippingOf = (req) => (store.shippingRate(req.session.shippingMethod) ? req.session.shippingMethod : store.listShippingRates()[0].method);
+const shippingOf = async (req) => ((await store.shippingRate(req.session.shippingMethod)) ? req.session.shippingMethod : (await store.listShippingRates())[0].method);
 
 // ---------- cart ----------
-router.get('/cart', buyer, (req, res) => {
-  const summary = orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: shippingOf(req) });
-  res.render('pages/cart', { title: 'Your cart', summary, shippingRates: store.listShippingRates() });
+router.get('/cart', buyer, async (req, res) => {
+  const summary = await orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: await shippingOf(req) });
+  res.render('pages/cart', { title: 'Your cart', summary, shippingRates: await store.listShippingRates() });
 });
 
-router.post('/cart/update', buyer, (req, res) => {
-  const q = orders.setCartQuantity(req.user.id, String(req.body.product_id || ''), req.body.quantity);
+router.post('/cart/update', buyer, async (req, res) => {
+  const q = await orders.setCartQuantity(req.user.id, String(req.body.product_id || ''), req.body.quantity);
   if (q === null) setFlash(req, 'error', 'This piece is not in your cart.');
   res.redirect('/cart');
 });
 
-router.post('/cart/remove', buyer, (req, res) => {
-  const p = store.getAnyProduct(String(req.body.product_id || ''));
-  if (orders.removeFromCart(req.user.id, String(req.body.product_id || ''))) setFlash(req, 'success', '“' + (p ? p.name : 'The piece') + '” was removed from your cart.');
+router.post('/cart/remove', buyer, async (req, res) => {
+  const id = String(req.body.product_id || '');
+  const p = await store.getAnyProduct(id);
+  if (await orders.removeFromCart(req.user.id, id)) setFlash(req, 'success', '“' + (p ? p.name : 'The piece') + '” was removed from your cart.');
   res.redirect('/cart');
 });
 
-router.post('/cart/shipping', buyer, (req, res) => {
-  if (store.shippingRate(req.body.shipping_method)) req.session.shippingMethod = req.body.shipping_method;
+router.post('/cart/shipping', buyer, async (req, res) => {
+  if (await store.shippingRate(req.body.shipping_method)) req.session.shippingMethod = req.body.shipping_method;
   res.redirect(req.body.back === 'checkout' ? '/checkout' : '/cart');
 });
 
-router.post('/cart/promo', buyer, (req, res) => {
+router.post('/cart/promo', buyer, async (req, res) => {
   const code = String(req.body.code || '').trim();
   if (!code) { setFlash(req, 'error', 'Please enter a promo code.'); return res.redirect('/cart'); }
-  const s = orders.cartSummary(req.user.id, { promoCode: code, shippingMethod: shippingOf(req) });
+  const s = await orders.cartSummary(req.user.id, { promoCode: code, shippingMethod: await shippingOf(req) });
   if (!s.promo.ok) { setFlash(req, 'error', s.promo.code + ': ' + s.promo.reason); return res.redirect('/cart'); }
   req.session.promoCode = s.promo.code;
   setFlash(req, 'success', 'Code ' + s.promo.code + ' applied. You save EGP ' + s.discount.toLocaleString('en-US') + '.');
@@ -51,25 +52,26 @@ router.post('/cart/promo/remove', buyer, (req, res) => {
 });
 
 // ---------- checkout ----------
-function checkoutView(req, res, form, errors, status) {
-  const summary = orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: form.shipping_method });
+async function checkoutView(req, res, form, errors, status) {
+  const summary = await orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: form.shipping_method });
   return res.status(status || 200).render('pages/checkout', {
-    title: 'Checkout', summary, form, errors, addresses: orders.listAddresses(req.user.id), shippingRates: store.listShippingRates(), methods: METHODS,
+    title: 'Checkout', summary, form, errors, addresses: await orders.listAddresses(req.user.id), shippingRates: await store.listShippingRates(), methods: METHODS,
   });
 }
 
-router.get('/checkout', buyer, (req, res) => {
-  const summary = orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: shippingOf(req) });
+router.get('/checkout', buyer, async (req, res) => {
+  const method = await shippingOf(req);
+  const summary = await orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: method });
   if (!summary.lines.length) { setFlash(req, 'error', 'Your cart is empty.'); return res.redirect('/cart'); }
   if (!summary.canCheckout) { setFlash(req, 'error', 'Please update your cart: some pieces are no longer available in that quantity.'); return res.redirect('/cart'); }
-  const def = orders.listAddresses(req.user.id)[0];
+  const def = (await orders.listAddresses(req.user.id))[0];
   return checkoutView(req, res, {
     address_id: def ? def.id : 'new', full_name: req.user.full_name, phone: req.user.phone || '', street: '', city: '', governorate: '',
-    save_address: true, shipping_method: shippingOf(req), payment_method: 'card', wallet_phone: req.user.phone || '',
+    save_address: true, shipping_method: method, payment_method: 'card', wallet_phone: req.user.phone || '',
   }, {});
 });
 
-router.post('/checkout', buyer, (req, res) => {
+router.post('/checkout', buyer, async (req, res) => {
   const b = req.body;
   const form = {
     address_id: String(b.address_id || 'new'), full_name: String(b.full_name || '').trim(), phone: String(b.phone || '').trim(),
@@ -79,7 +81,7 @@ router.post('/checkout', buyer, (req, res) => {
   };
   const errors = {};
   let address = null;
-  const saved = form.address_id !== 'new' ? orders.listAddresses(req.user.id).find((a) => a.id === form.address_id) : null;
+  const saved = form.address_id !== 'new' ? (await orders.listAddresses(req.user.id)).find((a) => a.id === form.address_id) : null;
   if (saved) {
     address = { full_name: saved.full_name, phone: saved.phone, street: saved.street, city: saved.city, governorate: saved.governorate };
   } else {
@@ -90,14 +92,14 @@ router.post('/checkout', buyer, (req, res) => {
     if (form.governorate.length < 2) errors.governorate = 'Enter the governorate.';
     address = { full_name: form.full_name, phone: store.normPhone(form.phone), street: form.street, city: form.city, governorate: form.governorate };
   }
-  if (!store.shippingRate(form.shipping_method)) errors.shipping_method = 'Choose a shipping method.';
+  if (!(await store.shippingRate(form.shipping_method))) errors.shipping_method = 'Choose a shipping method.';
   if (!METHODS.includes(form.payment_method)) errors.payment_method = 'Choose how you want to pay.';
   if (form.payment_method === 'mobile_wallet' && !store.isPhone(form.wallet_phone)) errors.wallet_phone = 'Enter the phone number of your mobile wallet.';
   if (Object.keys(errors).length) return checkoutView(req, res, form, errors, 422);
 
-  const result = orders.placeOrder(req.user.id, { address, shippingMethod: form.shipping_method, paymentMethod: form.payment_method, walletPhone: form.wallet_phone, promoCode: req.session.promoCode });
+  const result = await orders.placeOrder(req.user.id, { address, shippingMethod: form.shipping_method, paymentMethod: form.payment_method, walletPhone: form.wallet_phone, promoCode: req.session.promoCode });
   if (result.error) { setFlash(req, 'error', result.error); return res.redirect('/cart'); }
-  if (!saved && form.save_address) orders.saveAddress(req.user.id, address, false);
+  if (!saved && form.save_address) await orders.saveAddress(req.user.id, address, false);
   delete req.session.promoCode;
   req.session.shippingMethod = form.shipping_method;
   if (form.payment_method === 'card') return res.redirect('/orders/' + result.order.order_number + '/pay');
@@ -106,17 +108,17 @@ router.post('/checkout', buyer, (req, res) => {
 });
 
 // ---------- secure card page (simulated Paymob page, BR-10) ----------
-function loadOrder(req, res, next) {
-  const order = orders.buyerOrder(req.user.id, req.params.number);
+async function loadOrder(req, res, next) {
+  const order = await orders.buyerOrder(req.user.id, req.params.number);
   if (!order) return res.status(404).render('pages/not-found', { title: 'Order not found' });
   req.order = order;
   return next();
 }
 
-router.get('/orders/:number/pay', buyer, loadOrder, (req, res) => {
+router.get('/orders/:number/pay', buyer, loadOrder, async (req, res) => {
   if (req.order.status !== 'pending_payment') { setFlash(req, 'success', 'This order is already paid.'); return res.redirect('/orders/' + req.order.order_number); }
-  orders.startCardAttempt(req.order);
-  return res.render('pages/card-payment', { title: 'Secure card payment', order: orders.orderView(req.order), declined: false, errors: {}, declinedCard: orders.DECLINED_TEST_CARD });
+  await orders.startCardAttempt(req.order);
+  return res.render('pages/card-payment', { title: 'Secure card payment', order: await orders.orderView(req.order), declined: false, errors: {}, declinedCard: orders.DECLINED_TEST_CARD });
 });
 
 const luhn = (num) => {
@@ -131,7 +133,7 @@ const luhn = (num) => {
   return sum % 10 === 0;
 };
 
-router.post('/orders/:number/pay', buyer, loadOrder, (req, res) => {
+router.post('/orders/:number/pay', buyer, loadOrder, async (req, res) => {
   if (req.order.status !== 'pending_payment') return res.redirect('/orders/' + req.order.order_number);
   // The card fields are only checked here and passed to the (simulated) gateway — they are never stored or logged.
   const number = String(req.body.card_number || '').replace(/\D/g, '');
@@ -144,56 +146,58 @@ router.post('/orders/:number/pay', buyer, loadOrder, (req, res) => {
   if (!m || +m[1] < 1 || +m[1] > 12 || new Date(2000 + +m[2], +m[1], 1) <= new Date()) errors.expiry = 'Enter a valid expiry date (MM/YY).';
   if (!/^\d{3,4}$/.test(cvc)) errors.cvc = 'Enter the 3 or 4 digits on the back of the card.';
   if (name.length < 2) errors.card_name = 'Enter the name on the card.';
-  const view = (declined, status) => res.status(status).render('pages/card-payment', { title: 'Secure card payment', order: orders.orderView(req.order), declined, errors, declinedCard: orders.DECLINED_TEST_CARD });
+  const view = async (declined, status) => res.status(status).render('pages/card-payment', { title: 'Secure card payment', order: await orders.orderView(req.order), declined, errors, declinedCard: orders.DECLINED_TEST_CARD });
   if (Object.keys(errors).length) return view(false, 422);
-  const result = orders.payByCard(req.order, number);
+  const result = await orders.payByCard(req.order, number);
   if (result.declined) return view(true, 402);
   setFlash(req, 'success', 'Payment received. Thank you! Order ' + req.order.order_number + ' is paid.');
   return res.redirect('/orders/' + req.order.order_number + '?paid=1');
 });
 
 // ---------- orders (Customer Portal) ----------
-router.get('/account', buyer, (req, res) => {
-  res.render('pages/orders', { title: 'My orders', orders: orders.listBuyerOrders(req.user.id), favorites: store.listFavorites(req.user.id), addresses: orders.listAddresses(req.user.id) });
+router.get('/account', buyer, async (req, res) => {
+  res.render('pages/orders', {
+    title: 'My orders', orders: await orders.listBuyerOrders(req.user.id), favorites: await store.listFavorites(req.user.id), addresses: await orders.listAddresses(req.user.id),
+  });
 });
 
-router.get('/orders/:number', buyer, loadOrder, (req, res) => {
+router.get('/orders/:number', buyer, loadOrder, async (req, res) => {
   res.render('pages/order-details', {
-    title: 'Order ' + req.order.order_number, order: orders.orderView(req.order), justPaid: req.query.paid === '1',
+    title: 'Order ' + req.order.order_number, order: await orders.orderView(req.order), justPaid: req.query.paid === '1',
     refundText: rules.REFUND_DAYS_TEXT, damageHours: rules.DAMAGE_REPORT_HOURS, fawryHours: rules.FAWRY_CODE_HOURS,
   });
 });
 
-router.post('/orders/:number/cancel', buyer, loadOrder, (req, res) => {
+router.post('/orders/:number/cancel', buyer, loadOrder, async (req, res) => {
   const wasPaid = req.order.status === 'paid';
-  if (!orders.cancelOrder(req.order, 'Canceled by the buyer before shipping.')) setFlash(req, 'error', 'This order can no longer be canceled: a parcel has already shipped.');
+  if (!(await orders.cancelOrder(req.order, 'Canceled by the buyer before shipping.'))) setFlash(req, 'error', 'This order can no longer be canceled: a parcel has already shipped.');
   else setFlash(req, 'success', 'This order was canceled.' + (wasPaid ? ' Your payment will be refunded to the original method within ' + rules.REFUND_DAYS_TEXT + '.' : ''));
   res.redirect('/orders/' + req.order.order_number);
 });
 
-router.post('/orders/:number/fawry-code', buyer, loadOrder, (req, res) => {
-  const p = orders.renewFawryCode(req.order);
+router.post('/orders/:number/fawry-code', buyer, loadOrder, async (req, res) => {
+  const p = await orders.renewFawryCode(req.order);
   setFlash(req, p ? 'success' : 'error', p ? 'Your new Fawry code is ' + p.provider_reference + '. It is valid for ' + rules.FAWRY_CODE_HOURS + ' hours.' : 'A new code is only available after the current code has expired.');
   res.redirect('/orders/' + req.order.order_number);
 });
 
-router.post('/orders/:number/wallet-confirm', buyer, loadOrder, (req, res) => {
-  const ok = orders.confirmWallet(req.order);
+router.post('/orders/:number/wallet-confirm', buyer, loadOrder, async (req, res) => {
+  const ok = await orders.confirmWallet(req.order);
   setFlash(req, ok ? 'success' : 'error', ok ? 'Payment received from your mobile wallet. Thank you!' : 'There is no wallet payment waiting for this order.');
   res.redirect('/orders/' + req.order.order_number);
 });
 
-router.post('/orders/:number/rate', buyer, loadOrder, (req, res) => {
-  const r = orders.rateItem(req.order, String(req.body.order_item_id || ''), req.user.id, req.body.rating, req.body.comment);
+router.post('/orders/:number/rate', buyer, loadOrder, async (req, res) => {
+  const r = await orders.rateItem(req.order, String(req.body.order_item_id || ''), req.user.id, req.body.rating, req.body.comment);
   setFlash(req, r.error ? 'error' : 'success', r.error || 'Thank you for your rating! It now appears on the product page and in the maker\'s track record.');
   res.redirect('/orders/' + req.order.order_number + '#parcel-' + (req.body.vendor_order_id || ''));
 });
 
 const damageUpload = handleUpload(uploader('damage', { photo: ['image'] }, { maxSizeMb: 10, maxFiles: 1 }));
-router.post('/orders/:number/damage', buyer, loadOrder, damageUpload, (req, res) => {
+router.post('/orders/:number/damage', buyer, loadOrder, damageUpload, async (req, res) => {
   const file = req.files && req.files.photo && req.files.photo[0];
   if (!file) { setFlash(req, 'error', (req.uploadErrors || []).concat('Please add a photo of the damaged piece (JPG, PNG or WebP).')[0]); return res.redirect('/orders/' + req.order.order_number); }
-  const msg = orders.reportDamage(req.order, String(req.body.vendor_order_id || ''), {
+  const msg = await orders.reportDamage(req.order, String(req.body.vendor_order_id || ''), {
     orderItemId: String(req.body.order_item_id || ''), note: String(req.body.note || '').trim().slice(0, 1000), photoUrl: publicUrl('damage', file), buyer: req.user,
   });
   setFlash(req, msg ? 'success' : 'error', msg ? 'Your report was sent to Aseel support. We will contact you about a replacement or compensation.' : 'Damage can only be reported within 48 hours of delivery.');
