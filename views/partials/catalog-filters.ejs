@@ -1,0 +1,33 @@
+<%# Filters (UC-08): price range, maker type, in stock, AR, in the virtual exhibition, has the maker's story. %>
+<form action="<%= formAction %>" method="get" class="filters" aria-labelledby="filters-title" id="filters-form">
+  <h2 id="filters-title" class="hf">Filters<% if (activeFilters) { %> <span class="small muted">(<%= activeFilters %> on)</span><% } %></h2>
+  <% if (f.q) { %><input type="hidden" name="q" value="<%= f.q %>"><% } %>
+  <% if (f.sort !== 'newest') { %><input type="hidden" name="sort" value="<%= f.sort %>"><% } %>
+
+  <fieldset class="filter-group">
+    <legend>Price (EGP)</legend>
+    <div class="price-row">
+      <label class="lbl" style="flex:1">Min<input class="in" type="number" min="0" step="1" inputmode="numeric" name="min" value="<%= f.min !== null ? f.min : '' %>"></label>
+      <label class="lbl" style="flex:1">Max<input class="in" type="number" min="0" step="1" inputmode="numeric" name="max" value="<%= f.max !== null ? f.max : '' %>"></label>
+    </div>
+    <span class="field-hint">The price buyers pay, fee included.</span>
+  </fieldset>
+
+  <fieldset class="filter-group">
+    <legend>Made by</legend>
+    <% makerTypes.forEach((t) => { %>
+    <label class="check"><input type="checkbox" name="made_by" value="<%= t %>" <%= f.made_by.includes(t) ? 'checked' : '' %>><%= MAKER_TYPE_PLURAL[t] %></label>
+    <% }) %>
+  </fieldset>
+
+  <fieldset class="filter-group">
+    <legend>Options</legend>
+    <% optionFilters.forEach((o) => { %>
+    <label class="check"><input type="checkbox" name="<%= o.key %>" value="1" <%= f[o.key] ? 'checked' : '' %>><%= o.label %></label>
+    <% }) %>
+  </fieldset>
+
+  <button class="btn">Apply filters</button>
+  <% if (activeFilters) { %><a href="<%= formAction %><%= f.q ? '?q=' + encodeURIComponent(f.q) : '' %>" class="small" style="align-self:center">Clear all filters</a><% } %>
+  <%- include('fee-note') %>
+</form>

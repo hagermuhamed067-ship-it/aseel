@@ -1,0 +1,12 @@
+<footer class="site-footer wrap">
+  <div class="site-footer-row">
+    <div class="footer-brand"><span class="hf logo-sm"><%= site.brand.name %></span><span class="footer-line"><%= site.brand.footerLine %></span></div>
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="/shop">Shop</a><a href="/exhibition">Exhibition</a><a href="/about">About Us</a>
+      <a href="/register?role=maker">Sell on Aseel</a><a href="/accessibility">Accessibility</a><a href="/about#contact">Contact Us</a>
+    </nav>
+    <div class="footer-social">
+      <a href="mailto:<%= site.contact.email %>" aria-label="Email <%= site.contact.email %>"><%- icon('mail') %></a>
+    </div>
+  </div>
+</footer>

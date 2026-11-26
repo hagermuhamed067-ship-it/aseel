@@ -1,0 +1,18 @@
+<%# "Account pending" page — SD-1 / AD-1 / BR-08: makers and funders wait until the Admin approves the account. %>
+<section class="auth-form" aria-labelledby="pending-title">
+  <span class="status-mark" aria-hidden="true"><%- icon('check', 30, 2) %></span>
+  <span class="pill p-warn" style="align-self:flex-start">Account pending</span>
+  <h1 id="pending-title">Thank you, <%= user.full_name.split(' ')[0] %>.</h1>
+  <p class="auth-lead">Your <%= user.role === 'maker' ? 'maker' : 'funder' %> account was created. The Aseel team checks every <%= user.role === 'maker' ? 'maker' : 'funder' %> account before it can open the <%= user.role === 'maker' ? 'Vendor Portal' : 'funder dashboard' %>.</p>
+  <ol class="steps-list">
+    <li>We review your details<%= user.role === 'maker' ? ' (craft, maker type and city)' : '' %>.</li>
+    <li>When your account is approved and verified, log in again with <strong style="font-weight:500"><%= user.email || user.phone %></strong>.</li>
+    <% if (user.role === 'maker') { %><li>You can then add your products and set your own prices — Aseel's service fee is added on top, so you receive your full price.</li><% } %>
+    <% if (user.role === 'funder') { %><li>You can then browse the applications the Aseel team has checked and listed.</li><% } %>
+  </ol>
+  <% if (onboarding) { %>
+  <div class="note">You asked for accessibility support during sign-up. A member of the Aseel team will contact you to help.</div>
+  <% } %>
+  <p class="small muted">While you wait you can still browse the <a href="/shop">shop</a> and the <a href="/exhibition">virtual exhibition</a>.</p>
+  <form method="post" action="/logout" class="inline-form"><button class="btn line">Log out</button></form>
+</section>

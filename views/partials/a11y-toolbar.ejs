@@ -1,0 +1,8 @@
+<%# Quick accessibility bar shown on every page (UC-04, UC-05, NFR-01). Behaviour: public/js/a11y.js %>
+<div class="a11ybar" role="toolbar" aria-label="Accessibility tools">
+  <button type="button" id="a11y-size" title="Text size" aria-label="Change text size"><%- icon('textSize', 18) %></button>
+  <button type="button" id="a11y-contrast" title="High contrast" aria-label="High contrast" aria-pressed="false"><%- icon('contrast', 18) %></button>
+  <button type="button" id="a11y-read" title="Read this page aloud" aria-label="Read this page aloud" aria-pressed="false"><%- icon('speak', 18) %></button>
+  <button type="button" id="a11y-voice" class="mic" title="Voice command" aria-label="Give a voice command" aria-pressed="false"><%- icon('mic', 18) %></button>
+  <button type="button" id="a11y-open" title="Accessibility settings" aria-label="Open accessibility settings" aria-haspopup="dialog" aria-controls="a11y-panel"><%- icon('a11y', 18) %></button>
+</div>

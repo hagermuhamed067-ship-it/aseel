@@ -1,0 +1,55 @@
+<%# My products — UC-24: list, edit, publish, archive. Prices: your price + fee = buyer price (BR-01). %>
+<div class="portal-head">
+  <div class="stack gap-6"><span class="eyebrow">My products</span><h1 class="hf" style="font-size:40px">Your pieces</h1></div>
+  <a class="btn" href="/artisan/products/new">Add product</a>
+</div>
+
+<nav class="row-wrap" aria-label="Filter by status">
+  <% [['', 'All', counts.all], ['published', 'Published', counts.published], ['draft', 'Drafts', counts.draft], ['archived', 'Archived', counts.archived]].forEach(([v, t, n]) => { const on = status === v; %>
+  <a class="chip chip-link<%= on ? ' on' : '' %>" href="/artisan/products<%= v ? '?status=' + v : '' %>" <%- on ? 'aria-current="page"' : '' %>><%= t %> (<%= n %>)</a>
+  <% }) %>
+</nav>
+
+<% if (!products.length) { %>
+<div class="card empty"><h2 class="hf" style="font-size:22px">No products here yet.</h2><a class="btn md" href="/artisan/products/new">Add your first piece</a></div>
+<% } else { %>
+<div class="table-wrap card" style="padding:0">
+  <table class="data">
+    <caption class="sr-only">Your products</caption>
+    <thead><tr><th scope="col">Piece</th><th scope="col" class="num">Your price</th><th scope="col" class="num">Fee</th><th scope="col" class="num">Buyers pay</th><th scope="col" class="num">Stock</th><th scope="col">Shown with</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      <% products.forEach((p) => { %>
+      <tr>
+        <th scope="row">
+          <div class="row" style="align-items:center;gap:12px">
+            <% if (p.image) { %><img src="<%= p.image %>" alt="" class="thumb-sm"><% } else { %><span class="thumb-sm empty-thumb" aria-hidden="true"></span><% } %>
+            <span class="stack"><a href="/artisan/products/<%= p.id %>/edit"><%= p.name %></a><span class="small muted"><%= p.category_name %></span></span>
+          </div>
+        </th>
+        <td class="num"><%= egp(p.maker_price) %></td>
+        <td class="num">+ <%= egp(p.service_fee_amount) %></td>
+        <td class="num"><%= egp(p.buyer_price) %></td>
+        <td class="num"><%= p.stock_quantity %><% if (p.stock_quantity < 1) { %><br><span class="small field-error">Sold out</span><% } %></td>
+        <td class="small"><%= [p.ar_available ? 'AR' : '', p.in_exhibition ? 'Exhibition' : '', p.story_available ? 'Story' : ''].filter(Boolean).join(' · ') || '—' %></td>
+        <td><%- pill(p.status) %></td>
+        <td>
+          <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            <a class="btn sm line" href="/artisan/products/<%= p.id %>/edit">Edit<span class="sr-only"> <%= p.name %></span></a>
+            <% if (p.status !== 'published') { %>
+            <form method="post" action="/artisan/products/<%= p.id %>/status" class="inline-form"><input type="hidden" name="status" value="published"><button class="btn sm">Publish<span class="sr-only"> <%= p.name %></span></button></form>
+            <% } %>
+            <% if (p.status === 'published') { %>
+            <a class="btn sm line" href="/product/<%= p.id %>">View<span class="sr-only"> <%= p.name %> in the shop</span></a>
+            <% } %>
+            <% if (p.status !== 'archived') { %>
+            <form method="post" action="/artisan/products/<%= p.id %>/status" class="inline-form" data-confirm="Archive “<%= p.name %>”? It will be hidden from the shop."><input type="hidden" name="status" value="archived"><button class="btn sm line">Archive<span class="sr-only"> <%= p.name %></span></button></form>
+            <% } %>
+          </div>
+        </td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<% } %>
+<p class="small muted">The fee is added on top of your price and paid by the buyer — you always receive your full price. Archived pieces stay in your old orders.</p>

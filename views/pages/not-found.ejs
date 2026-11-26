@@ -1,0 +1,13 @@
+<main id="main" tabindex="-1" class="wrap message-page">
+  <% if (typeof serverError !== 'undefined' && serverError) { %>
+  <h1>Something went wrong.</h1>
+  <p>Please try again in a moment. If it keeps happening, <a href="/about#contact">tell us</a>.</p>
+  <% } else { %>
+  <h1>We could not find that page.</h1>
+  <p>The piece may have been sold or moved. Try the shop or search for it.</p>
+  <% } %>
+  <div class="row" style="flex-wrap:wrap">
+    <a class="btn" href="/shop">Go to the shop</a>
+    <a class="btn line" href="/">Back to Home</a>
+  </div>
+</main>

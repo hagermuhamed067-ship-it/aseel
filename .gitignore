@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Files uploaded while the app runs (product photos, damage photos, funding documents)
+public/uploads/**
+!public/uploads/*/
+!public/uploads/**/.gitkeep
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

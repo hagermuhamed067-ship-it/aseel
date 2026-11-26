@@ -1,0 +1,102 @@
+<%# Cart — UC-13 (quantities, remove, subtotal, shipping, total) and UC-50 (apply / remove a promo code, BR-11, BR-18). %>
+<main id="main" tabindex="-1" class="wrap page-top">
+  <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/shop">Shop</a></li><li aria-current="page">Cart</li></ol></nav>
+  <h1 class="hf" style="font-size:48px">Your cart</h1>
+
+  <% if (!summary.lines.length) { %>
+  <section class="card empty" aria-labelledby="empty-title">
+    <span class="status-mark" aria-hidden="true"><%- icon('cart', 28) %></span>
+    <h2 id="empty-title" class="hf" style="font-size:28px">Your cart is empty.</h2>
+    <p>Every piece on Aseel is made by hand. Find one that carries a story you love.</p>
+    <div class="row" style="flex-wrap:wrap"><a class="btn" href="/shop">Explore the shop</a><a class="btn line" href="/account#favorites">Your favorites</a></div>
+  </section>
+  <% } else { %>
+  <div class="checkout-grid">
+    <section aria-labelledby="items-title" class="stack gap-18">
+      <h2 id="items-title" class="sr-only">Pieces in your cart</h2>
+      <% if (summary.hasIssues) { %>
+      <div class="form-alert" role="alert"><strong>Some pieces need your attention before checkout.</strong><span class="small">Change the quantity or remove the piece marked below.</span></div>
+      <% } %>
+      <ul class="plain-list cart-list">
+        <% summary.lines.forEach((l) => { const p = l.product; %>
+        <li class="cart-line<%= l.issue ? ' has-issue' : '' %>">
+          <% if (p) { %><a href="/product/<%= p.id %>" tabindex="-1" aria-hidden="true"><img src="<%= p.image %>" alt="" class="cart-img"></a><% } %>
+          <div class="stack gap-6" style="flex:1;min-width:0">
+            <a href="/product/<%= p ? p.id : '' %>" class="hf" style="font-size:19px;text-decoration:none"><%= p ? p.name : 'Unavailable piece' %></a>
+            <% if (p) { %><span class="small muted">by <%= p.maker_name %> · <%= MAKER_TYPE_LABEL[p.maker_type] %></span>
+            <span class="small"><%= egp(p.buyer_price) %> each <span class="muted">(maker <%= egp(p.maker_price) %> + Aseel fee <%= egp(p.service_fee_amount) %>)</span></span><% } %>
+            <% if (l.issue) { %><span class="field-error"><%= l.issue %></span><% } %>
+          </div>
+          <div class="stack gap-10" style="align-items:flex-end">
+            <% if (p && l.stock > 0 && p.status === 'published') { %>
+            <form method="post" action="/cart/update" class="row cart-qty" style="gap:8px;align-items:center">
+              <input type="hidden" name="product_id" value="<%= p.id %>">
+              <label class="sr-only" for="q-<%= p.id %>">Quantity of <%= p.name %></label>
+              <div class="qty">
+                <button type="submit" name="quantity" value="<%= Math.max(1, l.quantity - 1) %>" aria-label="Decrease quantity of <%= p.name %>" <%= l.quantity <= 1 ? 'disabled' : '' %>>−</button>
+                <input id="q-<%= p.id %>" name="quantity" type="number" value="<%= Math.min(l.quantity, l.stock) %>" min="1" max="<%= l.stock %>" data-autosubmit>
+                <button type="submit" name="quantity" value="<%= Math.min(l.stock, l.quantity + 1) %>" aria-label="Increase quantity of <%= p.name %>" <%= l.quantity >= l.stock ? 'disabled' : '' %>>+</button>
+              </div>
+              <noscript><button class="btn sm line">Update</button></noscript>
+            </form>
+            <span class="small muted"><%= l.stock %> in stock</span>
+            <% } %>
+            <strong style="font-weight:500"><%= l.line ? egp(l.line.line_buyer_total) : '' %></strong>
+            <form method="post" action="/cart/remove" class="inline-form">
+              <input type="hidden" name="product_id" value="<%= l.product_id %>">
+              <button class="linkbtn" aria-label="Remove <%= p ? p.name : 'this piece' %> from your cart">Remove</button>
+            </form>
+          </div>
+        </li>
+        <% }) %>
+      </ul>
+
+      <section class="card stack gap-14" aria-labelledby="ship-title">
+        <h2 id="ship-title" class="hf" style="font-size:20px">Shipping</h2>
+        <form method="post" action="/cart/shipping" class="row-wrap" id="ship-form">
+          <% shippingRates.forEach((r) => { %>
+          <label class="choice" style="flex:1;min-width:220px">
+            <span class="stack gap-6"><span class="choice-title"><%= SHIPPING_LABEL[r.method] %> · <%= egp(r.price) %></span><span class="choice-hint"><%= r.eta_text %></span></span>
+            <input type="radio" name="shipping_method" value="<%= r.method %>" <%= summary.shippingMethod === r.method ? 'checked' : '' %> data-autosubmit>
+          </label>
+          <% }) %>
+          <noscript><button class="btn sm">Update shipping</button></noscript>
+        </form>
+        <p class="small muted">One flat shipping fee per order, even when your pieces come from several makers.</p>
+      </section>
+
+      <section class="card stack gap-14" aria-labelledby="promo-title">
+        <h2 id="promo-title" class="hf" style="font-size:20px">Promo code</h2>
+        <% if (summary.promo && summary.promo.ok) { %>
+        <div class="row" style="align-items:center;flex-wrap:wrap">
+          <span class="pill p-ok"><%= summary.promo.code %> applied</span>
+          <span class="small"><%= summary.promo.description %> · you save <%= egp(summary.discount) %></span>
+          <form method="post" action="/cart/promo/remove" class="inline-form"><button class="linkbtn">Remove code</button></form>
+        </div>
+        <% } else { %>
+        <% if (summary.promo && !summary.promo.ok) { %><p class="field-error"><%= summary.promo.code %>: <%= summary.promo.reason %></p><% } %>
+        <form method="post" action="/cart/promo" class="row" style="flex-wrap:wrap">
+          <label class="sr-only" for="promo-code">Promo code</label>
+          <input class="in" id="promo-code" name="code" placeholder="Enter a code" style="max-width:260px;text-transform:uppercase" autocomplete="off">
+          <button class="btn line">Apply</button>
+        </form>
+        <p class="small muted">Each code can be used once per buyer. Some codes are for your first order only.</p>
+        <% } %>
+      </section>
+    </section>
+
+    <div class="stack gap-14 summary-col">
+      <%- include('../partials/order-summary', { summary }) %>
+      <% if (summary.canCheckout) { %>
+      <a class="btn wide" href="/checkout">Proceed to checkout <%- icon('arrow') %></a>
+      <% } else { %>
+      <span class="btn wide" aria-disabled="true">Proceed to checkout</span>
+      <p class="small muted">Update the pieces marked above to continue.</p>
+      <% } %>
+      <a href="/shop" class="small center">Continue shopping</a>
+    </div>
+  </div>
+  <% } %>
+</main>
+
+<script src="/js/cart.js"></script>

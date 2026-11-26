@@ -1,0 +1,63 @@
+<%# Maker orders — UC-25: only this maker's parcel of each order; mark preparing, then shipped with courier and tracking number. AD-4. %>
+<div class="portal-head">
+  <div class="stack gap-6"><span class="eyebrow">Orders</span><h1 class="hf" style="font-size:40px">Your parcels</h1></div>
+</div>
+<p class="muted">You see only your own pieces of each order. Each maker ships a separate parcel with its own tracking number.</p>
+
+<nav class="row-wrap" aria-label="Filter orders">
+  <% tabs.forEach((t) => { const on = t.key === tab; %>
+  <a class="chip chip-link<%= on ? ' on' : '' %>" href="/artisan/orders?tab=<%= t.key %>" <%- on ? 'aria-current="page"' : '' %>><%= t.label %> (<%= t.n %>)</a>
+  <% }) %>
+</nav>
+
+<% if (!parcels.length) { %>
+<div class="note"><%= tab === 'to_ship' ? 'Nothing to ship right now.' : 'No parcels here.' %></div>
+<% } %>
+
+<div class="stack gap-18">
+  <% parcels.forEach((p) => { %>
+  <article class="card stack gap-14" id="p-<%= p.id %>" aria-labelledby="pt-<%= p.id %>">
+    <div class="order-card-head">
+      <div class="stack gap-6">
+        <h2 id="pt-<%= p.id %>" class="hf" style="font-size:20px">Order <%= p.order_number %></h2>
+        <span class="small muted">Placed <%= dateTime(p.placed_at) %> · <%= SHIPPING_LABEL[p.shipping_method] %> shipping · for <%= p.buyer_name %></span>
+      </div>
+      <%- p.awaiting_payment && p.status === 'new' ? pill('pending_payment') : pill(p.status) %>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data">
+        <caption class="sr-only">Pieces in this parcel</caption>
+        <thead><tr><th scope="col">Piece</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Your price</th><th scope="col" class="num">Aseel fee</th><th scope="col" class="num">Buyer paid</th></tr></thead>
+        <tbody>
+          <% p.items.forEach((i) => { %>
+          <tr><th scope="row"><%= i.product_name %></th><td class="num"><%= i.quantity %></td><td class="num"><%= egp(i.line_maker_total) %></td><td class="num">+ <%= egp(i.line_service_fee) %></td><td class="num"><%= egp(i.line_buyer_total) %></td></tr>
+          <% }) %>
+        </tbody>
+        <tfoot><tr><th scope="row">Parcel total</th><td></td><td class="num"><strong style="font-weight:500"><%= egp(p.maker_total) %></strong></td><td class="num">+ <%= egp(p.service_fee_total) %></td><td class="num"><%= egp(p.buyer_total) %></td></tr></tfoot>
+      </table>
+    </div>
+
+    <% if (p.awaiting_payment && p.status === 'new') { %>
+    <p class="note small">The buyer has not paid yet. Do not prepare or ship this parcel until it shows “New” after payment.</p>
+    <% } else if (p.status !== 'cancelled') { %>
+    <address class="small" style="font-style:normal"><strong style="font-weight:500">Ship to:</strong> <%= p.ship_to.full_name %>, <%= p.ship_to.street %>, <%= p.ship_to.city %>, <%= p.ship_to.governorate %> · <%= p.ship_to.phone %></address>
+    <% } %>
+
+    <% if (p.can_prepare) { %>
+    <form method="post" action="/artisan/orders/<%= p.id %>/preparing" class="inline-form"><button class="btn md line">Start preparing<span class="sr-only"> order <%= p.order_number %></span></button></form>
+    <% } %>
+    <% if (p.can_ship) { %>
+    <form method="post" action="/artisan/orders/<%= p.id %>/shipped" class="ship-form">
+      <label class="lbl"><span class="lbl-text">Courier</span><input class="in" name="courier" list="couriers" required placeholder="e.g. Bosta"></label>
+      <label class="lbl"><span class="lbl-text">Tracking number</span><input class="in" name="tracking_number" required minlength="4"></label>
+      <button class="btn md">Mark as shipped<span class="sr-only"> order <%= p.order_number %></span></button>
+    </form>
+    <% } %>
+    <% if (p.tracking_number) { %><p class="small">Shipped <%= date(p.shipped_at) %> with <strong style="font-weight:500"><%= p.courier %></strong> · tracking <strong style="font-weight:500"><%= p.tracking_number %></strong><%= p.delivered_at ? ' · delivered ' + date(p.delivered_at) : '' %></p><% } %>
+    <% if (p.payout) { %><p class="small muted">Payout: <%= egp(p.payout.net_amount) %><%= p.payout.installment_deduction ? ' after ' + egp(p.payout.installment_deduction) + ' for funding installments' : '' %> · <%= p.payout.paid_at ? 'paid ' + date(p.payout.paid_at) : 'waiting for the Sunday transfer' %></p><% } %>
+  </article>
+  <% }) %>
+</div>
+
+<datalist id="couriers"><option value="Bosta"><option value="Aramex"><option value="Egypt Post"><option value="J&T Express"></datalist>

@@ -1,0 +1,162 @@
+<%# Product details — UC-09 (photos, description, materials, dimensions, stock, shipping, maker's story, price breakdown),
+    UC-10 (AR only when enabled, BR-09), UC-12 (favorites), UC-13 (add to cart), UC-51 (ratings shown). %>
+<%
+  const p = product;
+  const images = p.media.filter((m) => m.media_type === 'image');
+  const gallery = p.media.slice(0, 5);
+  const main = images[0] || null;
+%>
+<main id="main" tabindex="-1" class="wrap page-top">
+  <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/shop">Shop</a></li><li><a href="/shop/<%= p.category_slug %>"><%= p.category_name %></a></li><li aria-current="page"><%= p.name %></li></ol></nav>
+
+  <div class="product">
+    <section class="gallery" aria-label="Photos and video of <%= p.name %>">
+      <img id="gallery-main" class="gallery-main" src="<%= main ? main.url : p.image %>" alt="<%= main ? main.alt_text : p.name %>">
+      <video id="gallery-video" class="gallery-video" controls playsinline preload="none" hidden></video>
+      <% if (gallery.length > 1) { %>
+      <div class="thumbs" role="group" aria-label="Choose a photo or video">
+        <% gallery.forEach((m, i) => { %>
+        <button type="button" class="thumb" data-src="<%= m.url %>" data-type="<%= m.media_type %>" data-alt="<%= m.alt_text || p.name %>"
+          aria-pressed="<%= i === 0 ? 'true' : 'false' %>" aria-label="<%= m.media_type === 'video' ? 'Play video: ' + (m.alt_text || p.name) : 'Show photo ' + (i + 1) + ': ' + (m.alt_text || p.name) %>">
+          <% if (m.media_type === 'video') { %>
+            <video src="<%= m.url %>#t=0.5" muted preload="metadata" aria-hidden="true"></video><span class="play" aria-hidden="true"><%- icon('play', 22) %></span>
+          <% } else { %>
+            <img src="<%= m.url %>" alt="">
+          <% } %>
+        </button>
+        <% }) %>
+      </div>
+      <% } %>
+    </section>
+
+    <section class="product-info" aria-labelledby="product-title">
+      <span class="eyebrow"><%= p.category_name %> · Handmade</span>
+      <h1 id="product-title"><%= p.name %></h1>
+
+      <div class="maker-line">
+        <%- avatar(40) %>
+        <div class="stack">
+          <span style="font-size:15px">Made by <%= p.maker_name %></span>
+          <span class="small muted"><%= MAKER_TYPE_LABEL[p.maker_type] %> · <%= p.maker_city %></span>
+        </div>
+        <% if (p.rating.n) { %>
+        <a href="#reviews" class="rating-link"><%- stars(p.rating.avg) %><span><%= p.rating.avg.toFixed(1) %> · <%= plural(p.rating.n, 'review') %></span></a>
+        <% } %>
+      </div>
+
+      <p class="hf price-big"><span class="sr-only">Price: </span><%= egp(p.buyer_price) %></p>
+
+      <div class="note breakdown" role="group" aria-labelledby="breakdown-title">
+        <strong id="breakdown-title" style="font-weight:500">Price breakdown</strong>
+        <div class="kv"><span>Maker's price (paid in full to <%= p.maker_name %>)</span><span><%= egp(p.maker_price) %></span></div>
+        <div class="kv"><span>Aseel service fee (<%= p.service_fee_percent %>%, added on top)</span><span><%= egp(p.service_fee_amount) %></span></div>
+        <div class="kv total"><span>You pay</span><span><%= egp(p.buyer_price) %></span></div>
+      </div>
+
+      <p style="font-size:15px;line-height:1.65;color:var(--ink-2)"><%= p.description %></p>
+
+      <% if (p.stock_quantity > 0 && canBuy) { %>
+      <form method="post" action="/cart/add" class="buy-row" id="buy-form" data-unit-price="<%= p.buyer_price %>">
+        <input type="hidden" name="product_id" value="<%= p.id %>">
+        <div class="qty" role="group" aria-label="Quantity">
+          <button type="button" data-step="-1" aria-label="Decrease quantity">−</button>
+          <input name="quantity" type="number" value="1" min="1" max="<%= p.stock_quantity %>" aria-label="Quantity" id="qty-input">
+          <button type="button" data-step="1" aria-label="Increase quantity">+</button>
+        </div>
+        <button class="btn" data-voice="add-to-cart">Add to cart · <span id="buy-total"><%= egp(p.buyer_price) %></span></button>
+      </form>
+      <% } else if (p.stock_quantity < 1) { %>
+      <div class="note stack gap-6"><strong style="font-weight:500">Sold out for now</strong><span>Every piece is handmade, so <%= p.maker_name %> may make more. Save it to your favorites to find it again.</span></div>
+      <% } else { %>
+      <div class="note">Buying is for buyer accounts. You are logged in as <%= ROLE_LABEL[user.role] %>.</div>
+      <% } %>
+
+      <div class="action-row">
+        <% if (p.ar_available) { %>
+        <button type="button" class="btn line" id="ar-open" data-model="<%= p.ar_model_url %>" aria-haspopup="dialog" aria-controls="ar-dialog"><%- icon('ar') %>View in your room (AR)</button>
+        <% } %>
+        <% if (p.in_exhibition) { %>
+        <a class="btn line" href="/exhibition"><%- icon('cube360') %>See it in the virtual exhibition</a>
+        <% } %>
+        <% if (canBuy) { %>
+        <form method="post" action="/favorites/<%= p.id %>">
+          <button class="btn line" aria-pressed="<%= isFavorite ? 'true' : 'false' %>"><%- icon(isFavorite ? 'heartFull' : 'heart') %><%= isFavorite ? 'Saved to favorites' : 'Save to favorites' %></button>
+        </form>
+        <% } %>
+      </div>
+
+      <table class="spec">
+        <caption class="sr-only">Details of <%= p.name %></caption>
+        <tr><th scope="row">Materials</th><td><%= p.materials || '—' %></td></tr>
+        <tr><th scope="row">Dimensions</th><td><%= [p.dimensions, p.weight_kg ? p.weight_kg + ' kg' : ''].filter(Boolean).join(' · ') || '—' %></td></tr>
+        <tr><th scope="row">Availability</th><td><%= p.stock_quantity > 0 ? p.stock_quantity + ' in stock' : 'Out of stock' %></td></tr>
+        <tr><th scope="row">Shipping</th><td>
+          <ul class="ship-list">
+            <% shippingRates.forEach((r) => { %><li><%= SHIPPING_LABEL[r.method] %> · <%= egp(r.price) %> · <%= r.eta_text %></li><% }) %>
+          </ul>
+          <span class="small muted">One flat shipping fee per order, chosen at checkout.</span>
+        </td></tr>
+      </table>
+    </section>
+  </div>
+</main>
+
+<section class="story-band" aria-labelledby="story-title">
+  <div class="wrap">
+    <h2 id="story-title" class="hf">Every piece tells a story</h2>
+    <% if (p.story_available) { %>
+    <blockquote>“<%= p.maker_story %>”<span class="who">— <%= p.maker_name %>, <%= MAKER_TYPE_LABEL[p.maker_type].toLowerCase() %> from <%= p.maker_city %></span></blockquote>
+    <% } else { %>
+    <p class="who" style="font-size:16px;margin-top:18px">Made by hand by <%= p.maker_name %> in <%= p.maker_city %>.</p>
+    <% } %>
+  </div>
+</section>
+
+<section class="wrap section stack gap-24" id="reviews" aria-labelledby="reviews-title" style="padding-bottom:0">
+  <div class="section-head">
+    <div class="stack gap-10">
+      <h2 id="reviews-title" style="font-size:32px">Reviews of this piece</h2>
+      <% if (p.rating.n) { %>
+      <div class="rating-summary"><span class="hf"><%= p.rating.avg.toFixed(1) %></span><%- stars(p.rating.avg, 18) %><span class="small muted"><%= plural(p.rating.n, 'review') %></span></div>
+      <% } %>
+    </div>
+    <% if (makerRating.n) { %><span class="small muted">Maker rating: <%= makerRating.avg.toFixed(1) %> / 5 across <%= plural(makerRating.n, 'review') %> of all <%= p.maker_name %>'s pieces</span><% } %>
+  </div>
+  <% if (!reviews.length) { %>
+  <div class="note">No reviews for this piece yet. Buyers can rate a piece once it is delivered.</div>
+  <% } else { %>
+  <div class="g3">
+    <% reviews.forEach((r) => { %>
+    <figure class="review">
+      <%- stars(r.rating) %>
+      <% if (r.comment) { %><blockquote>“<%= r.comment %>”</blockquote><% } %>
+      <figcaption class="small muted"><%= r.buyer_first_name %> · <%= date(r.created_at, { month: 'short', year: 'numeric' }) %> · Verified purchase</figcaption>
+    </figure>
+    <% }) %>
+  </div>
+  <% } %>
+</section>
+
+<% if (more.length) { %>
+<section class="wrap section stack gap-24" aria-labelledby="more-title" style="padding-bottom:0">
+  <h2 id="more-title" style="font-size:32px">More from <%= p.maker_name %></h2>
+  <div class="product-grid cols-4">
+    <% more.forEach((m) => { %><%- include('../partials/product-card', { p: m }) %><% }) %>
+  </div>
+</section>
+<% } %>
+
+<% if (p.ar_available) { %>
+<dialog id="ar-dialog" class="ar-dialog" aria-labelledby="ar-title">
+  <div class="ar-dialog-body">
+    <div class="a11y-head">
+      <h2 id="ar-title" class="hf" style="font-size:24px">View <%= p.name %> in your room</h2>
+      <button type="button" class="icon-btn" id="ar-close" aria-label="Close AR preview"><%- icon('close', 20) %></button>
+    </div>
+    <div id="ar-stage" class="ar-viewer" role="region" aria-label="3D model of <%= p.name %>"></div>
+    <p class="small muted" id="ar-status">On a phone or tablet, press “View in your space” to place the piece in your room. On a computer you can turn the model with the mouse or the arrow keys.</p>
+  </div>
+</dialog>
+<% } %>
+
+<script src="/js/product.js"></script>

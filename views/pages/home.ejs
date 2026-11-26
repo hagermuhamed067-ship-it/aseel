@@ -1,0 +1,127 @@
+<%# Home — UC-06 (and entry to UC-07, UC-09, UC-11). All content comes from the route (data/store.js + data/mock/site.js). %>
+<main id="main" tabindex="-1">
+
+  <section class="wrap hero" aria-labelledby="hero-title">
+    <div class="hero-text">
+      <span class="eyebrow"><%= site.hero.eyebrow %></span>
+      <h1 id="hero-title"><% site.hero.title.forEach((line, i) => { %><%= line %><% if (i < site.hero.title.length - 1) { %><br><% } %><% }) %></h1>
+      <p><%= site.hero.text %></p>
+      <div class="row">
+        <a class="btn rust" href="/shop">Explore collection <%- icon('arrow') %></a>
+        <a class="btn line sq" href="/about">Our story</a>
+      </div>
+    </div>
+    <div class="hero-art">
+      <span class="hf" aria-hidden="true" style="align-self:flex-start">AS</span>
+      <img src="<%= site.hero.image %>" alt="<%= site.hero.imageAlt %>">
+      <span class="hf" aria-hidden="true" style="align-self:flex-end">EL</span>
+    </div>
+  </section>
+
+  <section class="bg-sand-2" aria-labelledby="cats-title">
+    <div class="wrap section stack" style="gap:34px">
+      <div class="section-head">
+        <div class="stack gap-10"><span class="eyebrow"><%= site.categoriesTeaser.eyebrow %></span><h2 id="cats-title"><%= site.categoriesTeaser.title %></h2></div>
+        <a href="/shop" class="section-link">All categories →</a>
+      </div>
+      <div class="g4">
+        <% categories.forEach((c) => { %>
+        <a href="/shop/<%= c.slug %>" class="cat-tile">
+          <img src="<%= c.image_url %>" alt="" loading="lazy">
+          <div class="cat-tile-row">
+            <span class="hf" style="font-size:21px"><%= c.name %></span>
+            <span class="small muted"><%= plural(c.product_count, 'piece') %> →</span>
+          </div>
+        </a>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+
+  <% if (featured.length) { %>
+  <section aria-labelledby="featured-title">
+    <div class="wrap section stack" style="gap:34px">
+      <div class="section-head">
+        <div class="stack gap-10"><span class="eyebrow"><%= site.featured.eyebrow %></span><h2 id="featured-title"><%= site.featured.title %></h2></div>
+        <a href="/shop" class="section-link">View all →</a>
+      </div>
+      <div class="g4" style="gap:28px">
+        <% featured.forEach((p) => { %>
+        <article class="feature" aria-labelledby="ft-<%= p.id %>">
+          <a href="/product/<%= p.id %>" tabindex="-1" aria-hidden="true"><img src="<%= p.image %>" alt="" loading="lazy"></a>
+          <a href="/product/<%= p.id %>" class="hf feature-name" id="ft-<%= p.id %>"><%= p.name %></a>
+          <span class="eyebrow" style="font-size:11px"><%= p.category_name %></span>
+          <span><%= egp(p.buyer_price) %></span>
+          <span class="small muted">by <%= p.maker_name %></span>
+          <% if (p.stock_quantity > 0 && (!user || user.role === 'buyer')) { %>
+          <form method="post" action="/cart/add" class="inline-form" style="align-self:center">
+            <input type="hidden" name="product_id" value="<%= p.id %>">
+            <button class="btn olive md" aria-label="Add <%= p.name %> to cart">Add to cart</button>
+          </form>
+          <% } else if (p.stock_quantity < 1) { %><span class="small muted">Sold out for now</span><% } %>
+        </article>
+        <% }) %>
+      </div>
+      <%- include('../partials/fee-note') %>
+    </div>
+  </section>
+  <% } %>
+
+  <section class="exhibit-band" aria-labelledby="exhibit-title">
+    <div class="wrap section exhibit-row">
+      <div class="exhibit-text">
+        <span class="eyebrow eyebrow-light"><%= site.exhibitionTeaser.eyebrow %></span>
+        <h2 id="exhibit-title"><%= site.exhibitionTeaser.title %></h2>
+        <p><%= site.exhibitionTeaser.text %></p>
+        <div class="row" style="flex-wrap:wrap">
+          <a class="btn light sq" href="/exhibition"><%- icon('cube360') %>Enter the exhibition</a>
+          <% if (arExample) { %><a class="btn line-light sq" href="/shop?ar=1"><%- icon('ar') %>Try AR preview</a><% } %>
+        </div>
+      </div>
+      <div class="exhibit-cards">
+        <% exhibitions.forEach((e) => { %>
+          <% if (e.status === 'open') { %>
+          <a href="/exhibition" class="exhibit-card">
+            <img src="<%= e.cover_image_url %>" alt="" loading="lazy" style="object-position:center 40%">
+            <span class="hf" style="font-size:19px"><%= e.name %> · <%= e.format %></span>
+            <span class="small" style="color:#E4D9CA">Open now<%= e.is_free ? ' · Free to visit' : '' %></span>
+          </a>
+          <% } else { %>
+          <div class="exhibit-card soon" aria-label="<%= e.name %>, coming soon">
+            <img src="<%= e.cover_image_url %>" alt="" loading="lazy">
+            <span class="soon-tag">Coming soon</span>
+            <span class="hf" style="font-size:19px"><%= e.name %></span>
+            <span class="small" style="color:#E4D9CA">Coming soon</span>
+          </div>
+          <% } %>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+
+  <% if (stories.length) { %>
+  <section class="bg-sand-2" aria-labelledby="stories-title">
+    <div class="wrap section stack" style="gap:36px">
+      <div class="section-head">
+        <div class="stack gap-10"><span class="eyebrow"><%= site.storiesTeaser.eyebrow %></span><h2 id="stories-title"><%= site.storiesTeaser.title %></h2></div>
+        <a href="/shop?story=1" class="section-link">Pieces with a story →</a>
+      </div>
+      <div class="g3">
+        <% stories.forEach((s) => { %>
+        <article class="story-card">
+          <div class="row" style="align-items:center">
+            <%- avatar(52) %>
+            <div class="stack" style="gap:2px">
+              <h3 class="hf" style="font-size:19px"><%= s.full_name %></h3>
+              <span class="small muted"><%= s.craft %> · <%= s.city %> · <%= MAKER_TYPE_LABEL[s.maker_type] %></span>
+            </div>
+          </div>
+          <blockquote>“<%= s.story %>”</blockquote>
+          <a href="/shop?q=<%= encodeURIComponent(s.full_name) %>" class="small" style="color:var(--rust);text-decoration:none">See their pieces →</a>
+        </article>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+</main>

@@ -1,0 +1,75 @@
+<%# Micro-funding (Aseel team) — UC-46: list a submitted request for funders or mark it not suitable with a note (BR-21); monitor repayments. %>
+<div class="portal-head">
+  <div class="stack gap-6"><span class="eyebrow">Micro-funding</span><h1 class="hf" style="font-size:40px">Funding applications</h1></div>
+</div>
+
+<section class="stack gap-14" aria-labelledby="check-title">
+  <h2 id="check-title" class="hf" style="font-size:26px">To check (<%= toCheck.length %>)</h2>
+  <p class="small muted">Funders only see requests that the Aseel team has checked and listed.</p>
+  <% if (!toCheck.length) { %><div class="note">No new requests to check.</div><% } %>
+  <% toCheck.forEach((r) => { const rec = recordOf(r.maker_id); %>
+  <article class="card stack gap-14" aria-labelledby="chk-<%= r.id %>">
+    <div class="order-card-head">
+      <div class="stack gap-6"><span class="eyebrow" style="font-size:11px"><%= r.request_number %> · sent <%= date(r.submitted_at) %></span>
+        <h3 id="chk-<%= r.id %>" class="hf" style="font-size:22px"><%= r.purpose %></h3>
+        <span class="small muted"><%= r.maker_name %> · <%= MAKER_TYPE_LABEL[r.maker_type] %> · <%= r.maker_craft %> · <%= r.maker_city %></span></div>
+      <%- pill(r.status) %>
+    </div>
+    <p><%= r.description %></p>
+    <div class="g2">
+      <table class="spec">
+        <caption class="sr-only">Request of <%= r.request_number %></caption>
+        <tr><th scope="row">Amount</th><td><%= egp(r.amount) %> over <%= r.repayment_months %> months</td></tr>
+        <tr><th scope="row">Repayment</th><td><%= money2(r.total_repayable) %> · <%= egp(r.installment_amount) %>/month (last <%= money2(r.plan.last) %>)</td></tr>
+        <tr><th scope="row">Costs</th><td><%= r.cost_breakdown %></td></tr>
+        <tr><th scope="row">Sales now → expected</th><td><%= egp(r.monthly_sales_now) %> → <%= egp(r.monthly_sales_expected) %> · margin <%= percent(r.expected_margin) %></td></tr>
+      </table>
+      <div class="stack gap-6 small">
+        <strong style="font-weight:500">Track record</strong>
+        <span>On Aseel since <%= date(rec.member_since, { month: 'short', year: 'numeric' }) %></span>
+        <span><%= rec.parcels_delivered %> parcels delivered · <%= egp(rec.sales_total) %></span>
+        <span>Rating <%= rec.rating.n ? rec.rating.avg.toFixed(1) + ' / 5 (' + rec.rating.n + ')' : '—' %> · <%= rec.fundings_repaid %> repaid fundings</span>
+        <% if (r.voice_note_url) { %><audio controls preload="none" src="<%= r.voice_note_url %>" aria-label="Voice description"></audio><% } %>
+        <% r.documents.forEach((d) => { %><a href="<%= d.file_url %>" target="_blank" rel="noopener"><%= d.file_name %></a><% }) %>
+      </div>
+    </div>
+    <form method="post" action="/admin/funding/<%= r.id %>/check" class="stack gap-10">
+      <label class="lbl"><span class="lbl-text">Note for the maker (needed when not suitable)</span><textarea class="in" name="note" maxlength="1500" style="height:80px"></textarea></label>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn" name="action" value="list">List for funders</button>
+        <button class="btn line" name="action" value="not_suitable">Mark not suitable</button>
+      </div>
+    </form>
+  </article>
+  <% }) %>
+</section>
+
+<section class="stack gap-14" aria-labelledby="all-title" style="margin-top:12px">
+  <div class="section-head">
+    <h2 id="all-title" class="hf" style="font-size:26px">All requests</h2>
+    <form method="get" action="/admin/funding" class="row" style="align-items:flex-end">
+      <label class="lbl"><span class="lbl-text">Status</span><select class="in" name="status" style="min-width:220px"><option value="">All (except to check)</option>
+        <% ['under_review', 'info_requested', 'approved', 'repaying', 'repaid', 'rejected'].forEach((s) => { %><option value="<%= s %>" <%= status === s ? 'selected' : '' %>><%= statusLabel(s) %></option><% }) %></select></label>
+      <button class="btn md">Show</button>
+    </form>
+  </div>
+  <div class="table-wrap card" style="padding:0">
+    <table class="data">
+      <caption class="sr-only">Funding requests</caption>
+      <thead><tr><th scope="col">Request</th><th scope="col">Maker</th><th scope="col">Funder</th><th scope="col" class="num">Amount</th><th scope="col">Repayment</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <% requests.forEach((r) => { %>
+        <tr>
+          <th scope="row"><%= r.request_number %><br><span class="small muted"><%= r.purpose %></span></th>
+          <td><%= r.maker_name %><br><span class="small muted"><%= MAKER_TYPE_LABEL[r.maker_type] %></span></td>
+          <td><%= r.funder_name || '—' %></td>
+          <td class="num"><%= egp(r.amount) %></td>
+          <td class="small"><% if (r.installments.length) { %><%= r.installments_paid %>/<%= r.repayment_months %> paid · <%= money2(r.repaid_so_far) %><% if (r.installments_late) { %><br><%- pill('late', r.installments_late + ' late') %><% } %><% } else { %>—<% } %></td>
+          <td><%- pill(r.status) %></td>
+        </tr>
+        <% }) %>
+        <% if (!requests.length) { %><tr><td colspan="6" class="small muted">No requests with this status.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

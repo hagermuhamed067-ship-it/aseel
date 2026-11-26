@@ -1,0 +1,13 @@
+<%# Installment schedule (UC-30, UC-38). Expects `r` (a request view from data/funding.js). %>
+<div class="table-wrap">
+  <table class="data">
+    <caption class="sr-only">Installment schedule of <%= r.request_number %></caption>
+    <thead><tr><th scope="col">#</th><th scope="col">Due</th><th scope="col" class="num">Amount</th><th scope="col">Status</th><th scope="col">Paid</th></tr></thead>
+    <tbody>
+      <% r.installments.forEach((i) => { %>
+      <tr><th scope="row"><%= i.installment_no %></th><td><%= date(i.due_date) %></td><td class="num"><%= money2(i.amount) %></td><td><%- pill(i.status) %></td><td><%= i.paid_at ? date(i.paid_at) : '—' %></td></tr>
+      <% }) %>
+    </tbody>
+    <tfoot><tr><th scope="row" colspan="2">Repaid so far</th><td class="num"><%= money2(r.repaid_so_far) %></td><td colspan="2" class="small muted">of <%= money2(r.total_repayable) %></td></tr></tfoot>
+  </table>
+</div>

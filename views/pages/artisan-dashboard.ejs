@@ -1,0 +1,68 @@
+<%# Maker dashboard — UC-18: sales this month, earnings, orders to ship and awaiting the buyer's payment,
+    latest orders with your price + Aseel fee = buyer paid (BR-01). %>
+<div class="portal-head">
+  <div class="stack gap-6"><span class="eyebrow">Dashboard</span><h1 class="hf" style="font-size:40px">Welcome back, <%= user.full_name.split(' ')[0] %>.</h1></div>
+  <a class="btn" href="/artisan/products/new"><%- icon('arrow') %>Add product</a>
+</div>
+
+<section class="stats" aria-label="This month">
+  <div class="stat"><span class="l">Sales this month</span><span class="v"><%= egp(stats.sales_month) %></span><span class="s"><%= plural(stats.pieces_month, 'piece') %> · buyers paid, fee included</span></div>
+  <div class="stat"><span class="l">Your price on those sales</span><span class="v"><%= egp(stats.maker_month) %></span><span class="s">Paid to you in full when delivered</span></div>
+  <div class="stat"><span class="l">Earnings this month</span><span class="v"><%= egp(stats.earnings_month) %></span><span class="s"><%= stats.deducted_month ? egp(stats.deducted_month) + ' went to funding installments' : 'Net payouts for delivered parcels' %></span></div>
+  <div class="stat dark"><span class="l">Orders to ship</span><span class="v"><%= stats.to_ship %></span><span class="s"><%= plural(stats.awaiting_payment, 'order') %> awaiting the buyer's payment</span></div>
+</section>
+
+<% if (stats.next_payout > 0) { %>
+<p class="note">Next payout on <strong style="font-weight:500"><%= date(nextSunday, { weekday: 'long', day: 'numeric', month: 'short' }) %></strong>: <%= egp(stats.next_payout) %>. <a href="/artisan/earnings">See earnings</a></p>
+<% } %>
+
+<section class="card stack gap-14" aria-labelledby="latest-title">
+  <div class="section-head"><h2 id="latest-title" class="hf" style="font-size:24px">Latest orders</h2><a href="/artisan/orders?tab=all" class="section-link">All orders →</a></div>
+  <% if (!latest.length) { %><p class="small muted">No orders yet. Pieces with clear photos and a story sell faster — see the <a href="/artisan/learning">incubator lessons</a>.</p>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="sr-only">Your latest orders with the price breakdown</caption>
+      <thead><tr><th scope="col">Order</th><th scope="col">Pieces</th><th scope="col" class="num">Your price</th><th scope="col" class="num">Aseel fee</th><th scope="col" class="num">Buyer paid</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <% latest.forEach((p) => { %>
+        <tr>
+          <th scope="row"><a href="/artisan/orders?tab=all#p-<%= p.id %>"><%= p.order_number %></a><br><span class="small muted"><%= date(p.placed_at) %></span></th>
+          <td><%= p.items.map((i) => i.quantity + ' × ' + i.product_name).join(', ') %></td>
+          <td class="num"><%= egp(p.maker_total) %></td>
+          <td class="num">+ <%= egp(p.service_fee_total) %></td>
+          <td class="num"><strong style="font-weight:500"><%= egp(p.buyer_total) %></strong></td>
+          <td><%- p.awaiting_payment && p.status === 'new' ? pill('pending_payment') : pill(p.status) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+  <p class="small muted">Your service fee rate is <%= percent(feeRate) %> (<%= MAKER_TYPE_LABEL[user.maker_type] %>). It is added on top of your price and paid by the buyer.</p>
+</section>
+
+<div class="g3">
+  <section class="card stack gap-10" aria-labelledby="prod-title">
+    <h2 id="prod-title" class="hf" style="font-size:20px">Products</h2>
+    <p><%= plural(products.filter((p) => p.status === 'published').length, 'piece') %> live · <%= products.filter((p) => p.status === 'draft').length %> drafts</p>
+    <% const low = products.filter((p) => p.status === 'published' && p.stock_quantity <= 1); %>
+    <% if (low.length) { %><p class="small field-error"><%= low.length %> live <%= low.length === 1 ? 'piece is' : 'pieces are' %> almost sold out.</p><% } %>
+    <a href="/artisan/products" class="small">Manage products →</a>
+  </section>
+  <section class="card stack gap-10" aria-labelledby="fund-title">
+    <h2 id="fund-title" class="hf" style="font-size:20px">Micro-funding</h2>
+    <% if (openFunding) { %>
+    <p><%= openFunding.request_number %> · <%- pill(openFunding.status) %></p>
+    <% if (openFunding.status === 'info_requested') { %><p class="small field-error">A funder asked a question. Please answer it.</p><% } %>
+    <% if (openFunding.next_installment) { %><p class="small">Next installment <%= egp(openFunding.next_installment.amount) %> · due <%= date(openFunding.next_installment.due_date) %></p><% } %>
+    <% } else { %><p class="small">No open request. Grow with EGP 2,000–50,000 at a fixed 10% return.</p><% } %>
+    <a href="/artisan/funding" class="small">Micro-funding →</a>
+  </section>
+  <section class="card stack gap-10" aria-labelledby="learn-title">
+    <h2 id="learn-title" class="hf" style="font-size:20px">Incubator</h2>
+    <p><%= learning.completed %> of <%= learning.total %> lessons completed</p>
+    <div class="bar" role="progressbar" aria-valuenow="<%= learning.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="Lessons completed"><span style="width:<%= learning.percent %>%"></span></div>
+    <a href="/artisan/learning" class="small">Continue learning →</a>
+  </section>
+</div>

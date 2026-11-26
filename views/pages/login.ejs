@@ -1,0 +1,47 @@
+<%# Log in — UC-02, SD-1. Email or phone + password; the user is sent to the portal of their role. %>
+<form method="post" action="/login" class="auth-form" id="login-form" novalidate>
+  <h1>Log in</h1>
+  <p class="auth-lead">Welcome to Aseel, made with soul.</p>
+
+  <% if (error) { %>
+  <div class="form-alert" role="alert" id="login-error">
+    <strong><%= error %></strong>
+    <% if (errorKind === 'credentials') { %>
+    <span class="small">Check the email or phone number and try again, or <a href="/forgot-password">reset your password</a>.</span>
+    <% } else if (errorKind === 'suspended' || errorKind === 'declined') { %>
+    <span class="small"><%= errorKind === 'suspended' ? 'The account was suspended by the Aseel team.' : 'The Aseel team declined this account.' %> You can reach us at <a href="mailto:<%= site.contact.email %>"><%= site.contact.email %></a> or through the <a href="/about#contact">contact form</a>.</span>
+    <% } %>
+  </div>
+  <% } %>
+
+  <fieldset class="stack gap-10">
+    <legend class="eyebrow">I am joining as</legend>
+    <div class="row-wrap" id="account-types">
+      <% accountTypes.forEach((t) => { %>
+      <label class="chip"><input type="radio" name="as" value="<%= t.value %>" <%= form.as === t.value ? 'checked' : '' %>><%= t.label %></label>
+      <% }) %>
+    </div>
+  </fieldset>
+
+  <input type="hidden" name="next" value="<%= next %>">
+
+  <label class="lbl"><span class="lbl-text">Email or phone</span>
+    <input class="in olive" name="contact" value="<%= form.contact %>" autocomplete="username" inputmode="email" required
+      <%- error ? 'aria-invalid="true" aria-describedby="login-error"' : '' %> autofocus>
+  </label>
+
+  <div class="lbl">
+    <label for="login-password" class="lbl-text">Password</label>
+    <div class="pw-wrap">
+      <input class="in olive" id="login-password" type="password" name="password" autocomplete="current-password" required <%- error ? 'aria-invalid="true" aria-describedby="login-error"' : '' %>>
+      <button type="button" class="pw-toggle" data-toggle-password="login-password" aria-pressed="false">Show</button>
+    </div>
+  </div>
+
+  <a href="/forgot-password" class="auth-link-right">Forgot password?</a>
+
+  <button class="btn olive" style="align-self:center;width:180px">Log in</button>
+  <p class="auth-foot">New to Aseel? <a id="register-link" href="/register?role=<%= form.as %>">Create an account</a></p>
+</form>
+
+<script src="/js/auth.js"></script>

@@ -1,0 +1,29 @@
+<%
+  // Logged-in users get their saved accessibility settings from the server (UC-04); the layout puts the
+  // matching classes on <html>. Visitors' settings are read from the browser by the small script below
+  // before the page is painted, so the page never flashes in the wrong size or contrast.
+  const a = typeof a11y !== 'undefined' && a11y ? a11y : null;
+%>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title ? title + ' · Aseel' : 'Aseel · Heritage handmade marketplace' %></title>
+<meta name="description" content="Aseel — a social marketplace for heritage handmade crafts by artisans, productive families and people of determination.">
+<link rel="stylesheet" href="/css/aseel.css">
+<script>
+  window.ASEEL_A11Y = <%- JSON.stringify(a ? {
+    text_size: a.text_size, high_contrast: a.high_contrast, read_aloud: a.read_aloud,
+    reading_speed: Number(a.reading_speed), voice_commands: a.voice_commands, keyboard_navigation: a.keyboard_navigation
+  } : null) %>;
+  window.ASEEL_LOGGED_IN = <%- user ? 'true' : 'false' %>;
+  (function () {
+    if (window.ASEEL_A11Y) return;
+    try {
+      var s = JSON.parse(localStorage.getItem('aseel-a11y') || 'null');
+      if (!s) return;
+      var c = document.documentElement.classList;
+      if (s.text_size && s.text_size !== 'default') c.add('ts-' + s.text_size);
+      if (s.high_contrast) c.add('hc');
+      if (s.keyboard_navigation) c.add('kbd');
+    } catch (e) { /* storage blocked: defaults are used */ }
+  })();
+</script>

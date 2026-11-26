@@ -1,0 +1,59 @@
+<%# About us / Contact us — social and economic goals, and the Contact Us form (UC-49, stored for the Administrator). %>
+<% const err = (k) => errors[k] ? 'aria-invalid="true" aria-describedby="err-' + k + '"' : ''; %>
+<main id="main" tabindex="-1">
+  <section class="wrap about-hero" aria-labelledby="about-title">
+    <div class="stack gap-24" style="flex:1">
+      <span class="eyebrow"><%= site.about.eyebrow %></span>
+      <h1 id="about-title"><% site.about.title.forEach((line, i) => { %><%= line %><% if (i < site.about.title.length - 1) { %><br><% } %><% }) %></h1>
+      <p><%= site.about.text %></p>
+    </div>
+    <img src="<%= site.about.image %>" alt="<%= site.about.imageAlt %>">
+  </section>
+
+  <section class="bg-sand-2" aria-label="Our goals">
+    <div class="wrap section g2" style="gap:24px">
+      <% site.about.goals.forEach((g, i) => { %>
+      <article class="goal" aria-labelledby="goal-<%= i %>">
+        <span class="eyebrow"><%= g.eyebrow %></span>
+        <h2 id="goal-<%= i %>" class="hf"><%= g.title %></h2>
+        <ul><% g.items.forEach((x) => { %><li><%= x %></li><% }) %></ul>
+      </article>
+      <% }) %>
+    </div>
+  </section>
+
+  <img src="<%= site.about.banner %>" alt="" style="width:100%;height:440px;object-fit:cover">
+
+  <section id="contact" class="contact-band" aria-labelledby="contact-title">
+    <div class="wrap section contact-row">
+      <div class="stack gap-18">
+        <span class="eyebrow eyebrow-light">Contact us</span>
+        <h2 id="contact-title" class="hf">We would love to hear from you.</h2>
+        <address class="contact-details">
+          <a href="mailto:<%= site.contact.email %>"><%= site.contact.email %></a>
+          <a href="tel:<%= site.contact.phone.replace(/\s/g, '') %>"><%= site.contact.phone %></a>
+          <span><%= site.contact.address %></span>
+        </address>
+        <p class="small" style="color:#EADFD0"><%= site.contact.replyTime %> A damaged piece? Write to us within 48 hours of delivery with a photo.</p>
+      </div>
+      <form action="/contact" method="post" class="stack gap-14" novalidate aria-labelledby="contact-title">
+        <% if (Object.keys(errors).length) { %>
+        <div class="form-alert" role="alert"><strong>Please check the form below.</strong></div>
+        <% } %>
+        <label class="lbl"><span class="lbl-text">Your name</span>
+          <input class="in" name="name" value="<%= form.name %>" autocomplete="name" required <%- err('name') %>>
+          <% if (errors.name) { %><span class="field-error" id="err-name"><%= errors.name %></span><% } %>
+        </label>
+        <label class="lbl"><span class="lbl-text">Email</span>
+          <input class="in" type="email" name="email" value="<%= form.email %>" autocomplete="email" required <%- err('email') %>>
+          <% if (errors.email) { %><span class="field-error" id="err-email"><%= errors.email %></span><% } %>
+        </label>
+        <label class="lbl"><span class="lbl-text">Message</span>
+          <textarea class="in" name="message" required <%- err('message') %>><%= form.message %></textarea>
+          <% if (errors.message) { %><span class="field-error" id="err-message"><%= errors.message %></span><% } %>
+        </label>
+        <button class="btn olive" style="align-self:flex-start">Send message</button>
+      </form>
+    </div>
+  </section>
+</main>

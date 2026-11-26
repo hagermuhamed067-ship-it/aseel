@@ -1,0 +1,22 @@
+{
+  "name": "aseel",
+  "version": "1.0.0",
+  "description": "Aseel — C2C social e-commerce platform for heritage handmade products (Express + EJS front end with mock data).",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "express-ejs-layouts": "^2.5.1",
+    "express-session": "^1.18.1",
+    "multer": "^2.5.0"
+  }
+}

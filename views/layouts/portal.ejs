@@ -1,0 +1,34 @@
+<%
+  const a11yRow = typeof a11y !== 'undefined' && a11y ? a11y : null;
+  const rootClasses = a11yRow ? ['ts-' + a11yRow.text_size, a11yRow.high_contrast ? 'hc' : '', a11yRow.keyboard_navigation ? 'kbd' : ''].filter(Boolean).join(' ') : '';
+%>
+<!doctype html>
+<html lang="en" class="<%= rootClasses %>">
+<head>
+<%- include('../partials/html-head') %>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<%- include('../partials/flash') %>
+<div class="portal">
+  <%- include('../partials/portal-nav') %>
+  <div class="pmain-wrap">
+    <div class="portal-top">
+      <span class="small muted"><%= user.maker_type ? 'Maker · ' + MAKER_TYPE_LABEL[user.maker_type] + ' · service fee ' + percent(feeRates[user.maker_type]) : ROLE_LABEL[user.role] %></span>
+      <div class="header-tools">
+        <%- include('../partials/a11y-toolbar') %>
+        <a href="/" class="small">View the shop</a>
+        <form method="post" action="/logout" class="inline-form"><button class="btn olive hf authbtn">Log out</button></form>
+      </div>
+    </div>
+    <main id="main" class="pmain" tabindex="-1">
+      <%- body %>
+    </main>
+  </div>
+</div>
+<%- include('../partials/a11y-panel') %>
+<div id="a11y-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<script src="/js/a11y.js"></script>
+<%- script %>
+</body>
+</html>

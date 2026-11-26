@@ -1,0 +1,26 @@
+<%
+  const navLinks = [['Home', '/'], ['Shop', '/shop'], ['Exhibition', '/exhibition'], ['About Us', '/about'], ['Contact Us', '/about#contact']];
+  const isActive = (href) => href === '/' ? currentPath === '/' : (href.indexOf('#') === -1 && (currentPath === href || currentPath.indexOf(href + '/') === 0 || (href === '/shop' && currentPath.indexOf('/product/') === 0)));
+%>
+<header class="site-header wrap">
+  <div class="site-header-row">
+    <a href="/" class="hf logo" aria-label="Aseel home"><%= site.brand.name %></a>
+    <nav class="main-nav" aria-label="Main">
+      <% navLinks.forEach(([t, h]) => { const on = isActive(h); %>
+      <a class="navlink<%= on ? ' on' : '' %>" href="<%= h %>"<%- on ? ' aria-current="page"' : '' %>><%= t %></a>
+      <% }) %>
+    </nav>
+    <div class="header-tools">
+      <%- include('a11y-toolbar') %>
+      <a class="iconlink" href="<%= portalUrl %>" title="<%= user ? 'My account' : 'Log in' %>" aria-label="<%= user ? 'My account (' + user.full_name + ')' : 'Log in' %>"><%- icon('user', 20) %></a>
+      <% if (!user || user.role === 'buyer') { %>
+      <a class="iconlink" href="/cart" title="Cart" aria-label="Cart, <%= plural(cartCount, 'item') %>"><%- icon('cart', 20) %><span class="badge<%= cartCount ? '' : ' zero' %>" aria-hidden="true"><%= cartCount %></span></a>
+      <% } %>
+      <% if (!user) { %>
+      <a class="btn olive hf authbtn" href="/login">Log in</a>
+      <% } else { %>
+      <form method="post" action="/logout" class="inline-form"><button class="btn olive hf authbtn">Log out</button></form>
+      <% } %>
+    </div>
+  </div>
+</header>

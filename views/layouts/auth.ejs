@@ -1,0 +1,30 @@
+<%
+  const a11yRow = typeof a11y !== 'undefined' && a11y ? a11y : null;
+  const rootClasses = a11yRow ? ['ts-' + a11yRow.text_size, a11yRow.high_contrast ? 'hc' : '', a11yRow.keyboard_navigation ? 'kbd' : ''].filter(Boolean).join(' ') : '';
+%>
+<!doctype html>
+<html lang="en" class="<%= rootClasses %>">
+<head>
+<%- include('../partials/html-head') %>
+</head>
+<body class="auth-body">
+<a class="skip" href="#main">Skip to main content</a>
+<%- include('../partials/flash') %>
+<div class="auth-shell">
+  <%- include('../partials/auth-side') %>
+  <div class="auth-main">
+    <div class="auth-top">
+      <a href="/" class="auth-home">← Back to Aseel</a>
+      <%- include('../partials/a11y-toolbar') %>
+    </div>
+    <main id="main" class="auth-content" tabindex="-1">
+      <%- body %>
+    </main>
+  </div>
+</div>
+<%- include('../partials/a11y-panel') %>
+<div id="a11y-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<script src="/js/a11y.js"></script>
+<%- script %>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<%# Funding request progress (UC-30): Submitted → Listed for funders → Funded → Disbursed → Repaying → Repaid; or Not funded. Expects `r`. %>
+<%
+  const FLOW = ['submitted', 'under_review', 'approved', 'disbursed', 'repaying', 'repaid'];
+  const pos = r.status === 'info_requested' ? 1 : FLOW.indexOf(r.status);
+%>
+<% if (r.status === 'rejected') { %>
+<p><%- pill('rejected') %> <span class="small muted"><%= r.decided_at ? 'on ' + date(r.decided_at) : '' %></span></p>
+<% } else { %>
+<ol class="track" aria-label="Request progress">
+  <% FLOW.forEach((s, i) => { %>
+  <li class="<%= i < pos ? 'done' : i === pos ? 'cur' : '' %>" <%- i === pos ? 'aria-current="step"' : '' %>>
+    <span class="dot" aria-hidden="true"><%- i < pos || (i === pos && s === 'repaid') ? icon('check', 12, 2.4) : '' %></span>
+    <span class="small"><%= i === 1 && r.status === 'info_requested' ? 'More information requested' : statusLabel(s) %></span>
+  </li>
+  <% }) %>
+</ol>
+<% } %>

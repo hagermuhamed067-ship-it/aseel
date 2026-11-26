@@ -1,0 +1,52 @@
+<%# Earnings & payouts — UC-26: gross, installment deduction, net; payouts every Sunday for parcels delivered at least
+    3 days earlier (BR-19); funding installments collected from payouts, whole installments only (BR-06). %>
+<div class="portal-head">
+  <div class="stack gap-6"><span class="eyebrow">Earnings</span><h1 class="hf" style="font-size:40px">Earnings and payouts</h1></div>
+</div>
+
+<section class="stats" aria-label="Totals">
+  <div class="stat dark"><span class="l">Next payout · <%= date(nextSunday, { weekday: 'long', day: 'numeric', month: 'short' }) %></span><span class="v"><%= egp(totals.next) %></span><span class="s">Parcels delivered at least <%= delayDays %> days before Sunday</span></div>
+  <div class="stat"><span class="l">Paid to you so far</span><span class="v"><%= egp(totals.paid) %></span><span class="s">Net, after installments</span></div>
+  <div class="stat"><span class="l">Waiting for a later Sunday</span><span class="v"><%= egp(totals.later) %></span><span class="s">Recently delivered</span></div>
+  <div class="stat"><span class="l">On the way to buyers</span><span class="v"><%= egp(totals.in_transit) %></span><span class="s">Paid orders not delivered yet</span></div>
+</section>
+
+<section class="card stack gap-14" aria-labelledby="pay-title">
+  <h2 id="pay-title" class="hf" style="font-size:24px">Payouts</h2>
+  <p class="small muted">A payout is created when a parcel is delivered. Gross is your full price for the pieces; Aseel's fee is never deducted from it.</p>
+  <% if (!payouts.length) { %><p class="note">No payouts yet. They appear when your first parcel is delivered.</p>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="sr-only">Your payouts</caption>
+      <thead><tr><th scope="col">Order</th><th scope="col">Delivered</th><th scope="col" class="num">Gross</th><th scope="col" class="num">Installment deduction</th><th scope="col" class="num">Net</th><th scope="col">Payout</th></tr></thead>
+      <tbody>
+        <% payouts.forEach((m) => { %>
+        <tr>
+          <th scope="row"><%= m.order_number %></th>
+          <td><%= date(m.delivered_at) %></td>
+          <td class="num"><%= egp(m.gross_amount) %></td>
+          <td class="num"><%= m.installment_deduction ? '− ' + money2(m.installment_deduction) : '—' %><% if (m.installments.length) { %><br><span class="small muted">Installment<%= m.installments.length > 1 ? 's' : '' %> #<%= m.installments.map((i) => i.installment_no).join(', #') %></span><% } %></td>
+          <td class="num"><strong style="font-weight:500"><%= money2(m.net_amount) %></strong></td>
+          <td><%- m.paid_at ? pill('paid', 'Paid ' + date(m.paid_at)) : pill(m.eligible ? 'scheduled' : 'pending', (m.eligible ? 'Sunday ' : 'From ') + date(m.payout_date, { day: 'numeric', month: 'short' })) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+      <tfoot><tr><th scope="row">Total</th><td></td><td class="num"><%= egp(totals.gross) %></td><td class="num"><%= totals.deducted ? '− ' + money2(totals.deducted) : '—' %></td><td class="num"><%= money2(totals.gross - totals.deducted) %></td><td></td></tr></tfoot>
+    </table>
+  </div>
+  <% } %>
+</section>
+
+<section class="card stack gap-10" aria-labelledby="inst-title">
+  <h2 id="inst-title" class="hf" style="font-size:24px">Funding installments</h2>
+  <% if (repaying) { %>
+  <p><%= repaying.request_number %> · <%= repaying.purpose %> — <%= repaying.installments_paid %> of <%= repaying.repayment_months %> installments paid (<%= money2(repaying.repaid_so_far) %> of <%= money2(repaying.total_repayable) %>).</p>
+  <div class="bar" role="progressbar" aria-valuenow="<%= Math.round(repaying.repaid_so_far / repaying.total_repayable * 100) %>" aria-valuemin="0" aria-valuemax="100" aria-label="Repaid so far"><span style="width:<%= Math.round(repaying.repaid_so_far / repaying.total_repayable * 100) %>%"></span></div>
+  <% if (repaying.next_installment) { %><p class="small">Next: <%= money2(repaying.next_installment.amount) %> due <%= date(repaying.next_installment.due_date) %> <%- repaying.next_installment.status === 'late' ? pill('late') : '' %></p><% } %>
+  <p class="small muted">Installments are taken from your payouts when a parcel is delivered — whole installments only. If a payout is smaller than the installment, it waits for a later payout.</p>
+  <a href="/artisan/funding" class="small">See the full schedule →</a>
+  <% } else { %>
+  <p class="small muted">You have no funding being repaid, so your payouts have no deductions.</p>
+  <% } %>
+</section>

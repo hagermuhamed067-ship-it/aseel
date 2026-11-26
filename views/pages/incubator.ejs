@@ -1,0 +1,60 @@
+<%# Incubator & learning — UC-31: lessons on quality, pricing and marketing (videos and articles), filters and progress. %>
+<div class="portal-head">
+  <div class="stack gap-6"><span class="eyebrow">Business incubator</span><h1 class="hf" style="font-size:40px">Learn and grow</h1></div>
+</div>
+
+<section class="stats" aria-label="Your progress">
+  <div class="stat dark"><span class="l">Completed</span><span class="v"><%= summary.completed %> / <%= summary.total %></span>
+    <div class="bar light" role="progressbar" aria-valuenow="<%= summary.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="Lessons completed"><span style="width:<%= summary.percent %>%"></span></div></div>
+  <div class="stat"><span class="l">In progress</span><span class="v"><%= summary.started %></span></div>
+  <div class="stat"><span class="l">Not started</span><span class="v"><%= summary.total - summary.completed - summary.started %></span></div>
+</section>
+
+<% if (selected) { const l = selected; const pct = l.progress ? l.progress.progress_pct : 0; %>
+<article class="card stack gap-14" id="lesson" aria-labelledby="lesson-title" tabindex="-1">
+  <div class="order-card-head">
+    <div class="stack gap-6"><span class="eyebrow"><%= TOPIC_LABEL[l.topic] %> · <%= l.lesson_type === 'video' ? 'Video' : 'Article' %><%= l.duration_minutes ? ' · ' + l.duration_minutes + ' min' : '' %></span>
+      <h2 id="lesson-title" class="hf" style="font-size:28px"><%= l.title %></h2></div>
+    <a href="/artisan/learning<%= topic || type ? '?' + [topic ? 'topic=' + topic : '', type ? 'type=' + type : ''].filter(Boolean).join('&') : '' %>" class="small">Close lesson</a>
+  </div>
+  <% if (l.summary) { %><p class="muted"><%= l.summary %></p><% } %>
+  <% if (l.lesson_type === 'video' && l.video_url) { %>
+  <video class="lesson-video" src="<%= l.video_url %>" controls preload="metadata" data-lesson="<%= l.id %>" aria-label="Lesson video: <%= l.title %>"></video>
+  <% } %>
+  <% if (l.content) { %><div class="lesson-text"><% l.content.split('\n').forEach((para) => { %><p><%= para %></p><% }) %></div><% } %>
+  <div class="row" style="align-items:center;flex-wrap:wrap">
+    <div class="bar" style="flex:1;min-width:200px" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100" aria-label="Your progress in this lesson"><span style="width:<%= pct %>%"></span></div>
+    <span class="small"><%= pct %>%</span>
+    <% if (pct < 100) { %>
+    <form method="post" action="/artisan/learning/<%= l.id %>/progress" class="inline-form"><input type="hidden" name="progress" value="100"><button class="btn md">Mark as completed</button></form>
+    <% } else { %><%- pill('delivered', 'Completed ' + date(l.progress.completed_at)) %><% } %>
+  </div>
+</article>
+<% } %>
+
+<form method="get" action="/artisan/learning" class="row-wrap" aria-label="Filter lessons" style="align-items:flex-end">
+  <label class="lbl"><span class="lbl-text">Topic</span>
+    <select class="in" name="topic" style="min-width:180px"><option value="">All topics</option><% topics.forEach((t) => { %><option value="<%= t %>" <%= topic === t ? 'selected' : '' %>><%= TOPIC_LABEL[t] %></option><% }) %></select></label>
+  <label class="lbl"><span class="lbl-text">Type</span>
+    <select class="in" name="type" style="min-width:160px"><option value="">Videos and articles</option><% types.forEach((t) => { %><option value="<%= t %>" <%= type === t ? 'selected' : '' %>><%= t === 'video' ? 'Videos' : 'Articles' %></option><% }) %></select></label>
+  <button class="btn md">Show lessons</button>
+  <% if (topic || type) { %><a href="/artisan/learning" class="small" style="align-self:center">Clear filters</a><% } %>
+</form>
+
+<% if (!lessons.length) { %><div class="note">No lessons match these filters.</div><% } %>
+<div class="g3">
+  <% lessons.forEach((l) => { const pct = l.progress ? l.progress.progress_pct : 0; %>
+  <article class="lesson-card" aria-labelledby="lc-<%= l.id %>">
+    <% if (l.cover_image_url) { %><img src="<%= l.cover_image_url %>" alt="" loading="lazy"><% } %>
+    <div class="stack gap-10" style="padding:18px">
+      <span class="eyebrow" style="font-size:11px"><%= TOPIC_LABEL[l.topic] %> · <%= l.lesson_type === 'video' ? 'Video' : 'Article' %><%= l.duration_minutes ? ' · ' + l.duration_minutes + ' min' : '' %><%= l.is_featured ? ' · Featured' : '' %></span>
+      <h3 id="lc-<%= l.id %>" class="hf" style="font-size:19px"><a href="/artisan/learning?lesson=<%= l.id %><%= topic ? '&topic=' + topic : '' %><%= type ? '&type=' + type : '' %>#lesson" style="text-decoration:none"><%= l.title %></a></h3>
+      <% if (l.summary) { %><p class="small muted"><%= l.summary %></p><% } %>
+      <div class="bar" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100" aria-label="Progress in <%= l.title %>"><span style="width:<%= pct %>%"></span></div>
+      <span class="small"><%= pct >= 100 ? 'Completed' : pct > 0 ? pct + '% done' : 'Not started' %></span>
+    </div>
+  </article>
+  <% }) %>
+</div>
+
+<script src="/js/incubator.js"></script>

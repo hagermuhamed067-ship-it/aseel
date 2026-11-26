@@ -1,0 +1,17 @@
+<%# Order summary box used by Cart and Checkout. Expects `summary` (data/orders.cartSummary) and optional `back`. %>
+<aside class="summary card" aria-labelledby="summary-title">
+  <h2 id="summary-title" class="hf" style="font-size:24px">Order summary</h2>
+  <div class="stack gap-10">
+    <div class="kv"><span>Items (<%= summary.count %>)</span><span><%= egp(summary.itemsTotal) %></span></div>
+    <div class="kv small muted"><span>Includes Aseel's service fee</span><span><%= egp(summary.feesTotal) %></span></div>
+    <div class="kv"><span>Shipping<span id="sum-ship-label"><%= summary.shippingMethod ? ' · ' + SHIPPING_LABEL[summary.shippingMethod] : '' %></span></span><span id="sum-ship"><%= egp(summary.shippingFee) %></span></div>
+    <% if (summary.discount > 0) { %>
+    <div class="kv" style="color:var(--olive-dark)"><span>Discount · <%= summary.promo.code %></span><span>− <%= egp(summary.discount) %></span></div>
+    <% } %>
+    <div class="kv total" style="font-size:17px"><span>Total</span><span id="sum-total" data-base="<%= summary.itemsTotal - summary.discount %>" aria-live="polite"><%= egp(summary.grandTotal) %></span></div>
+  </div>
+  <% if (summary.parcels > 1) { %>
+  <p class="small muted">Your pieces come from <%= summary.parcels %> makers, so they arrive in <%= summary.parcels %> parcels, each with its own tracking number. You pay one shipping fee.</p>
+  <% } %>
+  <p class="small muted">Makers receive the full price they set; Aseel's service fee is added on top. A promo discount is paid from Aseel's fee.</p>
+</aside>

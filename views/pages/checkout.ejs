@@ -1,0 +1,94 @@
+<%# Checkout — UC-14 (place the order, one parcel per maker), UC-15 (shipping details & method), UC-16 (payment method). AD-3. %>
+<% const err = (k) => errors[k] ? 'aria-invalid="true" aria-describedby="err-' + k + '"' : ''; %>
+<main id="main" tabindex="-1" class="wrap page-top">
+  <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/cart">Cart</a></li><li aria-current="page">Checkout</li></ol></nav>
+  <h1 class="hf" style="font-size:48px">Checkout</h1>
+
+  <form method="post" action="/checkout" id="checkout-form" class="checkout-grid" novalidate>
+    <div class="stack gap-24">
+      <% if (Object.keys(errors).length) { %>
+      <div class="form-alert" role="alert"><strong>Please check the details marked below.</strong></div>
+      <% } %>
+
+      <fieldset class="card stack gap-14">
+        <legend class="hf step-legend"><span class="step-no" aria-hidden="true">1</span> Shipping details</legend>
+        <% if (addresses.length) { %>
+        <div class="stack gap-10" role="radiogroup" aria-label="Choose an address">
+          <% addresses.forEach((a) => { %>
+          <label class="choice">
+            <span class="stack gap-6"><span class="choice-title"><%= a.full_name %><%= a.is_default ? ' · Default' : '' %></span>
+              <span class="choice-hint"><%= a.street %>, <%= a.city %>, <%= a.governorate %> · <%= a.phone %></span></span>
+            <input type="radio" name="address_id" value="<%= a.id %>" <%= form.address_id === a.id ? 'checked' : '' %>>
+          </label>
+          <% }) %>
+          <label class="choice"><span class="choice-title">Use a new address</span><input type="radio" name="address_id" value="new" <%= form.address_id === 'new' ? 'checked' : '' %>></label>
+        </div>
+        <% } else { %><input type="hidden" name="address_id" value="new"><% } %>
+
+        <div id="new-address" class="stack gap-14" <%= addresses.length && form.address_id !== 'new' ? 'hidden' : '' %>>
+          <div class="g2" style="gap:14px">
+            <label class="lbl"><span class="lbl-text">Full name</span><input class="in" name="full_name" value="<%= form.full_name %>" autocomplete="name" data-required <%- err('full_name') %>>
+              <% if (errors.full_name) { %><span class="field-error" id="err-full_name"><%= errors.full_name %></span><% } %></label>
+            <label class="lbl"><span class="lbl-text">Phone</span><input class="in" name="phone" value="<%= form.phone %>" autocomplete="tel" inputmode="tel" data-required <%- err('phone') %>>
+              <% if (errors.phone) { %><span class="field-error" id="err-phone"><%= errors.phone %></span><% } %></label>
+          </div>
+          <label class="lbl"><span class="lbl-text">Street, building, apartment</span><input class="in" name="street" value="<%= form.street %>" autocomplete="street-address" data-required <%- err('street') %>>
+            <% if (errors.street) { %><span class="field-error" id="err-street"><%= errors.street %></span><% } %></label>
+          <div class="g2" style="gap:14px">
+            <label class="lbl"><span class="lbl-text">City / area</span><input class="in" name="city" value="<%= form.city %>" autocomplete="address-level2" data-required <%- err('city') %>>
+              <% if (errors.city) { %><span class="field-error" id="err-city"><%= errors.city %></span><% } %></label>
+            <label class="lbl"><span class="lbl-text">Governorate</span><input class="in" name="governorate" value="<%= form.governorate %>" autocomplete="address-level1" data-required <%- err('governorate') %>>
+              <% if (errors.governorate) { %><span class="field-error" id="err-governorate"><%= errors.governorate %></span><% } %></label>
+          </div>
+          <label class="check"><input type="checkbox" name="save_address" value="1" <%= form.save_address ? 'checked' : '' %>>Save this address for next time</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="card stack gap-14">
+        <legend class="hf step-legend"><span class="step-no" aria-hidden="true">2</span> Shipping method</legend>
+        <% shippingRates.forEach((r) => { %>
+        <label class="choice">
+          <span class="stack gap-6"><span class="choice-title"><%= SHIPPING_LABEL[r.method] %> · <%= egp(r.price) %></span><span class="choice-hint"><%= r.eta_text %></span></span>
+          <input type="radio" name="shipping_method" value="<%= r.method %>" data-price="<%= r.price %>" data-label="<%= SHIPPING_LABEL[r.method] %>" <%= form.shipping_method === r.method ? 'checked' : '' %> required>
+        </label>
+        <% }) %>
+        <% if (errors.shipping_method) { %><span class="field-error"><%= errors.shipping_method %></span><% } %>
+      </fieldset>
+
+      <fieldset class="card stack gap-14">
+        <legend class="hf step-legend"><span class="step-no" aria-hidden="true">3</span> Payment method</legend>
+        <% methods.forEach((m) => { %>
+        <label class="choice">
+          <span class="stack gap-6"><span class="choice-title"><%= PAYMENT_LABEL[m] %></span>
+            <span class="choice-hint"><%= m === 'card' ? 'Pay on the secure card page after you place the order.' : m === 'mobile_wallet' ? 'We send a payment request to your wallet phone.' : 'Get a reference code and pay at any Fawry outlet within 48 hours.' %></span></span>
+          <input type="radio" name="payment_method" value="<%= m %>" <%= form.payment_method === m ? 'checked' : '' %> required>
+        </label>
+        <% }) %>
+        <% if (errors.payment_method) { %><span class="field-error"><%= errors.payment_method %></span><% } %>
+        <label class="lbl" id="wallet-field" <%= form.payment_method === 'mobile_wallet' ? '' : 'hidden' %>><span class="lbl-text">Wallet phone number</span>
+          <input class="in" name="wallet_phone" value="<%= form.wallet_phone %>" inputmode="tel" autocomplete="tel" <%- err('wallet_phone') %> style="max-width:320px">
+          <% if (errors.wallet_phone) { %><span class="field-error" id="err-wallet_phone"><%= errors.wallet_phone %></span><% } %>
+        </label>
+        <p class="note small" data-method-note="card" <%= form.payment_method === 'card' ? '' : 'hidden' %>>Your card number is typed on the secure payment page and is never stored by Aseel. If the card is declined, your order stays saved and you can try again.</p>
+        <p class="note small" data-method-note="fawry" <%= form.payment_method === 'fawry' ? '' : 'hidden' %>>Your order waits for payment while the code is valid. If 48 hours pass without payment, you can ask for a new code.</p>
+      </fieldset>
+    </div>
+
+    <div class="stack gap-14 summary-col">
+      <section class="card stack gap-10" aria-labelledby="items-title">
+        <h2 id="items-title" class="hf" style="font-size:20px">Your pieces</h2>
+        <ul class="plain-list">
+          <% summary.lines.forEach((l) => { %>
+          <li class="kv small"><span><%= l.quantity %> × <%= l.product.name %> <span class="muted">· <%= l.product.maker_name %></span></span><span><%= egp(l.line.line_buyer_total) %></span></li>
+          <% }) %>
+        </ul>
+        <a href="/cart" class="small">Edit cart</a>
+      </section>
+      <%- include('../partials/order-summary', { summary }) %>
+      <button class="btn wide">Place order</button>
+      <p class="small muted center">By placing the order you agree to pay the total shown.</p>
+    </div>
+  </form>
+</main>
+
+<script src="/js/cart.js"></script>

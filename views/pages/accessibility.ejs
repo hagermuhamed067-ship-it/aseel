@@ -1,0 +1,123 @@
+<%# Accessibility settings — UC-04 (text size small / default / large / extra large, high contrast, read aloud + reading speed,
+    voice commands, keyboard navigation; saved to the account when logged in, to the browser for visitors) and UC-05 (read aloud
+    and voice commands). NFR-01. Every change applies at once; public/js/a11y.js keeps this form, the toolbar and the panel in step. %>
+<%
+  const s = settings || { text_size: 'default', high_contrast: false, read_aloud: false, reading_speed: 1, voice_commands: false, keyboard_navigation: false, onboarding_support: false };
+  const SIZE_LABEL = { small: 'Small', default: 'Default', large: 'Large', extra_large: 'Extra large' };
+  const inPortal = user && ['maker', 'funder', 'admin'].includes(user.role) && user.status === 'active';
+  const COMMANDS = [
+    ['“Go to Shop”', 'Opens the shop.'],
+    ['“Open Pottery”', 'Opens a craft — also Woodwork, Accessories or Textiles.'],
+    ['“Open the exhibition”', 'Opens The Clay Room, the 360° exhibition.'],
+    ['“Read this page”', 'Reads the page aloud. Say “Stop reading” to stop.'],
+    ['“Add to cart”', 'Adds the piece on a product page to your cart.'],
+    ['“Open my orders”', 'Opens your orders (buyers).'],
+    ['“Add new product”', 'Opens the Add product form (makers).'],
+    ['“Open cart”, “Contact us”, “Go home”', 'Opens these pages.'],
+    ['“Accessibility”', 'Opens the accessibility settings panel.'],
+  ];
+  const SHORTCUTS = [
+    ['Tab / Shift + Tab', 'Move to the next / previous item'],
+    ['Enter or Space', 'Press a button or link, tick a box'],
+    ['Arrow keys', 'Choose between options; look around in the 360° room'],
+    ['Esc', 'Close a panel or stop reading'],
+    ['Alt + Shift + H', 'Home'],
+    ['Alt + Shift + S', 'Shop'],
+    ['Alt + Shift + E', 'Exhibition'],
+    ['Alt + Shift + R', 'Read this page aloud'],
+    ['Alt + Shift + V', 'Give a voice command'],
+    ['Alt + Shift + A', 'Accessibility settings panel'],
+  ];
+%>
+<% if (!inPortal) { %><main id="main" tabindex="-1" class="wrap page-top" style="max-width:1100px"><% } %>
+<div class="portal-head">
+  <div class="stack gap-6">
+    <span class="eyebrow">Accessibility</span>
+    <h1 class="hf" style="font-size:44px">Use Aseel your way</h1>
+    <p class="muted" style="max-width:720px">Aseel is built so every maker and buyer can use it — by touch, keyboard or voice. Your changes apply at once on every page.
+      <strong style="font-weight:500"><%= user ? 'They are saved to your account, so they follow you on any device.' : 'As a visitor they are saved in this browser; log in to keep them on your account.' %></strong></p>
+  </div>
+</div>
+
+<form method="post" action="/accessibility" id="a11y-page-form" class="stack gap-24" aria-describedby="a11y-save-status">
+
+  <fieldset class="card stack gap-14">
+    <legend class="hf step-legend"><%- icon('textSize', 22) %> Text size</legend>
+    <div class="seg seg-big">
+      <% textSizes.forEach((v) => { %>
+      <label class="seg-opt"><input type="radio" name="text_size" value="<%= v %>" <%= s.text_size === v ? 'checked' : '' %>><span><%= SIZE_LABEL[v] %></span></label>
+      <% }) %>
+    </div>
+    <p class="preview-text">Preview: “Every piece carries the hands that made it.” The whole page grows or shrinks with this choice.</p>
+  </fieldset>
+
+  <fieldset class="card stack gap-6">
+    <legend class="hf step-legend"><%- icon('contrast', 22) %> Contrast</legend>
+    <label class="toggle"><span><strong>High contrast</strong><span class="small muted block">Black text on white, stronger borders and underlined links.</span></span>
+      <input type="checkbox" name="high_contrast" value="1" <%= s.high_contrast ? 'checked' : '' %>><span class="sw" aria-hidden="true"></span></label>
+  </fieldset>
+
+  <fieldset class="card stack gap-6">
+    <legend class="hf step-legend"><%- icon('speak', 22) %> Read aloud</legend>
+    <label class="toggle"><span><strong>Read items aloud as I move to them</strong><span class="small muted block">Each button, link or field is spoken when you reach it with the keyboard. The speaker button in the toolbar reads the whole page.</span></span>
+      <input type="checkbox" name="read_aloud" value="1" <%= s.read_aloud ? 'checked' : '' %>><span class="sw" aria-hidden="true"></span></label>
+    <div class="a11y-speed">
+      <label for="page-speed"><strong>Reading speed</strong> <span class="muted js-speed-value">(<%= Number(s.reading_speed) %>×)</span></label>
+      <input type="range" id="page-speed" name="reading_speed" min="<%= speeds[0] %>" max="<%= speeds[speeds.length - 1] %>" step="0.25" value="<%= s.reading_speed %>" list="speed-marks">
+      <datalist id="speed-marks"><% speeds.forEach((v) => { %><option value="<%= v %>" label="<%= v %>×"></option><% }) %></datalist>
+      <div class="row small muted" style="justify-content:space-between"><span>Slower (<%= speeds[0] %>×)</span><span>Faster (<%= speeds[speeds.length - 1] %>×)</span></div>
+    </div>
+    <div class="row" style="flex-wrap:wrap;align-items:center;padding-top:10px">
+      <button type="button" class="btn md line" id="a11y-test-voice"><%- icon('speak', 16) %>Test the voice</button>
+      <span class="small muted" id="a11y-test-status" aria-live="polite"></span>
+    </div>
+  </fieldset>
+
+  <fieldset class="card stack gap-6">
+    <legend class="hf step-legend"><%- icon('mic', 22) %> Voice commands</legend>
+    <label class="toggle"><span><strong>Keep listening</strong><span class="small muted block">On: the microphone keeps listening for commands until you press it again. Off: it listens for one command each time.</span></span>
+      <input type="checkbox" name="voice_commands" value="1" <%= s.voice_commands ? 'checked' : '' %>><span class="sw" aria-hidden="true"></span></label>
+    <div class="row" style="flex-wrap:wrap;align-items:center;padding:10px 0">
+      <button type="button" class="btn md line" id="a11y-try-command"><%- icon('mic', 16) %>Try a command</button>
+      <span class="small muted">Works in Chrome and Edge. Your browser asks for the microphone the first time.</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data">
+        <caption>What you can say</caption>
+        <thead><tr><th scope="col">Say</th><th scope="col">What happens</th></tr></thead>
+        <tbody><% COMMANDS.forEach(([c, d]) => { %><tr><th scope="row"><%= c %></th><td><%= d %></td></tr><% }) %></tbody>
+      </table>
+    </div>
+  </fieldset>
+
+  <fieldset class="card stack gap-6">
+    <legend class="hf step-legend"><%- icon('keyboard', 22) %> Keyboard navigation</legend>
+    <label class="toggle"><span><strong>Keyboard navigation</strong><span class="small muted block">A thicker, clearer focus outline and the Alt + Shift shortcuts below.</span></span>
+      <input type="checkbox" name="keyboard_navigation" value="1" <%= s.keyboard_navigation ? 'checked' : '' %>><span class="sw" aria-hidden="true"></span></label>
+    <p class="small muted" style="padding-top:8px">Every page also has a “Skip to main content” link: press Tab once when a page opens.</p>
+    <div class="table-wrap">
+      <table class="data">
+        <caption>Keys</caption>
+        <thead><tr><th scope="col">Press</th><th scope="col">To</th></tr></thead>
+        <tbody><% SHORTCUTS.forEach(([k, d]) => { %><tr><th scope="row"><% k.split(' + ').forEach((part, i) => { %><%- i ? ' + ' : '' %><kbd><%= part %></kbd><% }) %></th><td><%= d %></td></tr><% }) %></tbody>
+      </table>
+    </div>
+  </fieldset>
+
+  <% if (user) { %>
+  <fieldset class="card stack gap-6">
+    <legend class="hf step-legend"><%- icon('a11y', 22) %> Help from the Aseel team</legend>
+    <label class="toggle"><span><strong>I would like personal accessibility support</strong><span class="small muted block">A member of the Aseel team contacts you to help you set up and use your account.</span></span>
+      <input type="checkbox" name="onboarding_support" value="1" <%= s.onboarding_support ? 'checked' : '' %>><span class="sw" aria-hidden="true"></span></label>
+  </fieldset>
+  <% } %>
+
+  <div class="row" style="flex-wrap:wrap;align-items:center;justify-content:space-between">
+    <span class="small" id="a11y-save-status" role="status"><%= user ? 'Changes are saved automatically.' : 'Changes are saved in this browser automatically.' %></span>
+    <div class="row" style="flex-wrap:wrap">
+      <button type="button" class="btn line" id="a11y-page-reset">Reset to default</button>
+      <% if (user) { %><button class="btn" id="a11y-page-save">Save settings</button><% } %>
+    </div>
+  </div>
+</form>
+<% if (!inPortal) { %></main><% } %>

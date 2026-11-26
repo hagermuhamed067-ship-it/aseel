@@ -1,0 +1,62 @@
+<%# Accessibility settings dialog (UC-04). Saved to the account when logged in, to the browser for visitors. %>
+<dialog id="a11y-panel" class="a11y-panel" aria-labelledby="a11y-panel-title">
+  <form method="dialog" class="a11y-form" id="a11y-form">
+    <div class="a11y-head">
+      <h2 id="a11y-panel-title" class="hf">Accessibility</h2>
+      <button type="submit" class="icon-btn" aria-label="Close accessibility settings" value="close"><%- icon('close', 20) %></button>
+    </div>
+    <p class="small muted"><%= user ? 'Your choices are saved to your account.' : 'Your choices are saved in this browser.' %></p>
+
+    <fieldset class="a11y-group">
+      <legend>Text size</legend>
+      <div class="seg">
+        <% [['small', 'Small'], ['default', 'Default'], ['large', 'Large'], ['extra_large', 'Extra large']].forEach(([v, t]) => { %>
+        <label class="seg-opt"><input type="radio" name="text_size" value="<%= v %>"><span><%= t %></span></label>
+        <% }) %>
+      </div>
+    </fieldset>
+
+    <label class="toggle"><span><strong>High contrast</strong><span class="small muted block">Black and white colours with stronger borders.</span></span>
+      <input type="checkbox" name="high_contrast"><span class="sw" aria-hidden="true"></span></label>
+
+    <label class="toggle"><span><strong>Read aloud</strong><span class="small muted block">Reads each item you move to with the keyboard. The speaker button reads the whole page.</span></span>
+      <input type="checkbox" name="read_aloud"><span class="sw" aria-hidden="true"></span></label>
+
+    <label class="a11y-speed"><span><strong>Reading speed</strong> <span id="a11y-speed-value" class="muted"></span></span>
+      <input type="range" name="reading_speed" min="0.75" max="1.5" step="0.25" aria-describedby="a11y-speed-value"></label>
+
+    <label class="toggle"><span><strong>Voice commands</strong><span class="small muted block">The microphone keeps listening until you press it again. Off: it listens for one command.</span></span>
+      <input type="checkbox" name="voice_commands"><span class="sw" aria-hidden="true"></span></label>
+
+    <label class="toggle"><span><strong>Keyboard navigation</strong><span class="small muted block">A thicker focus outline and the shortcuts below.</span></span>
+      <input type="checkbox" name="keyboard_navigation"><span class="sw" aria-hidden="true"></span></label>
+
+    <details class="a11y-help">
+      <summary>Voice commands and keyboard shortcuts</summary>
+      <div class="g2 a11y-help-grid">
+        <div>
+          <h3 class="small strong">Say…</h3>
+          <ul class="small plain-list">
+            <li>“Go to Shop”</li><li>“Open Pottery” (or Woodwork, Accessories, Textiles)</li><li>“Open the exhibition”</li>
+            <li>“Read this page” / “Stop reading”</li><li>“Add to cart”</li><li>“Open my orders”</li><li>“Add new product”</li>
+            <li>“Go home” / “Open cart” / “Contact us”</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="small strong">Press (keyboard navigation on)</h3>
+          <ul class="small plain-list">
+            <li><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> move between items</li>
+            <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> Home · <kbd>S</kbd> Shop · <kbd>E</kbd> Exhibition</li>
+            <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> read page · <kbd>V</kbd> voice command</li>
+            <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> this panel · <kbd>Esc</kbd> close</li>
+          </ul>
+        </div>
+      </div>
+    </details>
+
+    <div class="a11y-actions">
+      <button type="button" class="btn line md" id="a11y-reset">Reset to default</button>
+      <button type="submit" class="btn md" value="close">Done</button>
+    </div>
+  </form>
+</dialog>

@@ -1,0 +1,7 @@
+<%# Commission notice (BR-01). Rates come from lib/pricing.js through res.locals.feeRates. %>
+<p class="note fee-note">
+  Prices include Aseel's service fee, added on top of the maker's price:
+  <%= Math.round(feeRates.artisan * 100) %>% for artisans and productive families,
+  <%= Math.round(feeRates.person_of_determination * 100) %>% for people of determination.
+  Makers receive the full price they set.
+</p>

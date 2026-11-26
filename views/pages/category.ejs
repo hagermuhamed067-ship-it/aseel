@@ -1,0 +1,31 @@
+<%# Category page — UC-06 (product grid of one craft) and UC-08 (filter & sort). %>
+<main id="main" tabindex="-1" class="wrap page-top">
+  <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/shop">Shop</a></li><li aria-current="page"><%= category.name %></li></ol></nav>
+
+  <div class="title-row">
+    <div class="stack gap-10">
+      <h1><%= category.name %></h1>
+      <p class="muted"><%= category.description %></p>
+    </div>
+    <form action="/shop/<%= category.slug %>" method="get" role="search" class="search" aria-label="Search in <%= category.name %>">
+      <%- icon('search') %>
+      <label for="cat-q" class="sr-only">Search in <%= category.name %></label>
+      <input id="cat-q" name="q" value="<%= f.q %>" placeholder="Search in <%= category.name %>" autocomplete="off">
+      <button type="button" class="icon-btn" id="search-voice" aria-label="Search by voice" title="Search by voice"><%- icon('mic') %></button>
+      <button type="submit" class="btn sm">Search</button>
+    </form>
+  </div>
+
+  <nav aria-label="Crafts" class="row-wrap">
+    <% categories.forEach((c) => { const on = c.slug === category.slug; %>
+    <a class="chip chip-link<%= on ? ' on' : '' %>" href="/shop/<%= c.slug %>" <%- on ? 'aria-current="page"' : '' %>><%= c.name %> <span class="small" style="opacity:.75">(<%= c.product_count %>)</span></a>
+    <% }) %>
+  </nav>
+
+  <div class="catalog">
+    <%- include('../partials/catalog-filters') %>
+    <%- include('../partials/catalog-results') %>
+  </div>
+</main>
+
+<script src="/js/catalog.js"></script>

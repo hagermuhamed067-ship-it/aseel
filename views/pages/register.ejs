@@ -1,0 +1,102 @@
+<%# Create account — UC-01, AD-1. Makers give craft, maker type and city; makers and funders start as pending (BR-08). %>
+<%
+  const err = (k) => errors[k] ? 'aria-invalid="true" aria-describedby="err-' + k + '"' : '';
+  const errCount = Object.keys(errors).length;
+  const feePct = (type) => Math.round(feeRates[type] * 100);
+%>
+<form method="post" action="/register" class="auth-form wide" id="register-form" novalidate>
+  <h1>Create your account</h1>
+  <p class="auth-lead">First, tell us who you are.</p>
+
+  <% if (errCount) { %>
+  <div class="form-alert" role="alert" tabindex="-1" id="register-errors">
+    <strong>Please check <%= errCount === 1 ? 'one field' : errCount + ' fields' %> below.</strong>
+  </div>
+  <% } %>
+
+  <fieldset class="stack gap-10">
+    <legend class="eyebrow">Account type</legend>
+    <% accountTypes.forEach((t) => { %>
+    <label class="choice">
+      <span class="stack gap-6"><span class="choice-title"><%= t.label %></span><span class="choice-hint"><%= t.hint %></span></span>
+      <input type="radio" name="role" value="<%= t.value %>" <%= form.role === t.value ? 'checked' : '' %> required>
+    </label>
+    <% }) %>
+    <% if (errors.role) { %><span class="field-error" id="err-role"><%= errors.role %></span><% } %>
+  </fieldset>
+
+  <div class="g2" style="gap:14px">
+    <label class="lbl"><span class="lbl-text">Full name <span class="req" aria-hidden="true">*</span></span>
+      <input class="in olive" name="full_name" value="<%= form.full_name %>" autocomplete="name" required <%- err('full_name') %>>
+      <% if (errors.full_name) { %><span class="field-error" id="err-full_name"><%= errors.full_name %></span><% } %>
+    </label>
+    <label class="lbl"><span class="lbl-text">Email or phone <span class="req" aria-hidden="true">*</span></span>
+      <input class="in olive" name="contact" value="<%= form.contact %>" autocomplete="username" required <%- err('contact') %>>
+      <% if (errors.contact) { %><span class="field-error" id="err-contact"><%= errors.contact %></span><% } %>
+    </label>
+  </div>
+
+  <div class="g2" style="gap:14px">
+    <div class="lbl">
+      <label for="reg-password" class="lbl-text">Password <span class="req" aria-hidden="true">*</span></label>
+      <div class="pw-wrap">
+        <input class="in olive" id="reg-password" type="password" name="password" minlength="<%= minPassword %>" autocomplete="new-password" required aria-describedby="pw-hint<%= errors.password ? ' err-password' : '' %>" <%- errors.password ? 'aria-invalid="true"' : '' %>>
+        <button type="button" class="pw-toggle" data-toggle-password="reg-password" aria-pressed="false">Show</button>
+      </div>
+      <span class="field-hint" id="pw-hint">At least <%= minPassword %> characters.</span>
+      <% if (errors.password) { %><span class="field-error" id="err-password"><%= errors.password %></span><% } %>
+    </div>
+    <div class="lbl">
+      <label for="reg-confirm" class="lbl-text">Confirm password <span class="req" aria-hidden="true">*</span></label>
+      <div class="pw-wrap">
+        <input class="in olive" id="reg-confirm" type="password" name="confirm" minlength="<%= minPassword %>" autocomplete="new-password" required <%- err('confirm') %>>
+        <button type="button" class="pw-toggle" data-toggle-password="reg-confirm" aria-pressed="false">Show</button>
+      </div>
+      <% if (errors.confirm) { %><span class="field-error" id="err-confirm"><%= errors.confirm %></span><% } %>
+    </div>
+  </div>
+
+  <div class="maker-box" id="maker-fields" <%= form.role === 'maker' ? '' : 'hidden' %>>
+    <span class="eyebrow">About your craft</span>
+    <div class="g2" style="gap:14px">
+      <label class="lbl"><span class="lbl-text">Your craft <span class="req" aria-hidden="true">*</span></span>
+        <select class="in" name="craft" <%- err('craft') %> data-maker-required>
+          <option value="">Choose…</option>
+          <% crafts.forEach((c) => { %><option value="<%= c %>" <%= form.craft === c ? 'selected' : '' %>><%= c %></option><% }) %>
+        </select>
+        <% if (errors.craft) { %><span class="field-error" id="err-craft"><%= errors.craft %></span><% } %>
+      </label>
+      <label class="lbl"><span class="lbl-text">I am <span class="req" aria-hidden="true">*</span></span>
+        <select class="in" name="maker_type" id="maker-type" <%- err('maker_type') %> aria-describedby="fee-hint" data-maker-required>
+          <option value="">Choose…</option>
+          <% makerTypes.forEach((m) => { %><option value="<%= m.value %>" data-fee="<%= feePct(m.value) %>" <%= form.maker_type === m.value ? 'selected' : '' %>><%= m.label %></option><% }) %>
+        </select>
+        <% if (errors.maker_type) { %><span class="field-error" id="err-maker_type"><%= errors.maker_type %></span><% } %>
+      </label>
+    </div>
+    <label class="lbl"><span class="lbl-text">City <span class="req" aria-hidden="true">*</span></span>
+      <input class="in" name="city" value="<%= form.city %>" placeholder="e.g. Qena" autocomplete="address-level2" <%- err('city') %> data-maker-required>
+      <% if (errors.city) { %><span class="field-error" id="err-city"><%= errors.city %></span><% } %>
+    </label>
+    <p class="fee-hint" id="fee-hint" aria-live="polite"
+       data-template="You keep the full price you set. Aseel adds a {fee}% service fee on top, which the buyer pays.">
+      You keep the full price you set. Aseel adds a service fee on top, which the buyer pays:
+      <%= feePct('artisan') %>% for artisans and productive families, <%= feePct('person_of_determination') %>% for people of determination.
+    </p>
+    <p class="field-hint">Maker accounts are checked by the Aseel team before you can open the Vendor Portal.</p>
+  </div>
+
+  <p class="field-hint" id="funder-note" <%= form.role === 'funder' ? '' : 'hidden' %>>Funder accounts are checked by the Aseel team before you can open the funder dashboard.</p>
+
+  <label class="check"><input type="checkbox" name="onboarding_support" value="1" <%= form.onboarding_support ? 'checked' : '' %>>
+    <span>I would like accessibility support during sign-up (optional). The Aseel team will contact you to help set up your account.</span></label>
+
+  <label class="check"><input type="checkbox" name="agree" value="1" <%= form.agree ? 'checked' : '' %> required <%- err('agree') %>>
+    <span>I agree to the Terms of Service and Privacy Policy. <span class="req" aria-hidden="true">*</span></span></label>
+  <% if (errors.agree) { %><span class="field-error" id="err-agree"><%= errors.agree %></span><% } %>
+
+  <button class="btn" style="align-self:center;width:220px">Create account</button>
+  <p class="auth-foot">Already have an account? <a href="/login?as=<%= form.role %>">Log in</a></p>
+</form>
+
+<script src="/js/auth.js"></script>

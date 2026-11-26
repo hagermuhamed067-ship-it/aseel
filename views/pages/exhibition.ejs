@@ -1,0 +1,67 @@
+<%# Virtual exhibition — UC-11: The Clay Room, 360°, free, no account needed. Threads of Sinai is only a "Coming soon" placeholder. %>
+<main id="main" tabindex="-1">
+  <div class="wrap page-top">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">Exhibition</li></ol></nav>
+    <% if (room) { %>
+    <div class="title-row">
+      <div class="stack gap-10">
+        <span class="eyebrow">Virtual exhibition · <%= room.format %><%= room.is_free ? ' · Free · No account needed' : '' %></span>
+        <h1><%= room.name %></h1>
+        <p class="muted" style="max-width:640px"><%= room.summary %></p>
+      </div>
+      <a class="btn line" href="<%= room.room_url %>" target="_blank" rel="noopener">Open full screen <span class="sr-only">(opens in a new tab)</span></a>
+    </div>
+    <ul class="room-help muted plain-list" style="flex-direction:row" aria-label="How to move in the room">
+      <li><kbd>←</kbd> <kbd>→</kbd> look around</li>
+      <li><kbd>↑</kbd> <kbd>↓</kbd> walk</li>
+      <li>Drag with the mouse or finger to turn</li>
+      <li>Click inside the room first to use the keys</li>
+    </ul>
+    <% } %>
+  </div>
+
+  <% if (room) { %>
+  <section class="room-wrap" aria-label="<%= room.name %> 360° room" style="margin-top:22px">
+    <iframe class="room-frame" src="<%= room.room_url %>" title="<%= room.name %> — 360° virtual room. Use the arrow keys or drag to look around." loading="lazy" allowfullscreen></iframe>
+  </section>
+
+  <section class="wrap section stack gap-24" aria-labelledby="pieces-title">
+    <div class="section-head">
+      <div class="stack gap-10">
+        <span class="eyebrow">On display in <%= room.name %></span>
+        <h2 id="pieces-title"><%= plural(pieces.length, 'piece') %> you can buy</h2>
+      </div>
+      <a class="section-link" href="/shop?exhibition=1">See them in the shop →</a>
+    </div>
+    <p class="small muted">The same pieces as a list — easier to read with a screen reader or the keyboard.</p>
+    <% if (pieces.length) { %>
+    <div class="product-grid cols-4">
+      <% pieces.forEach((p) => { %><%- include('../partials/product-card', { p }) %><% }) %>
+    </div>
+    <%- include('../partials/fee-note') %>
+    <% } else { %>
+    <div class="note">No pieces are on display right now.</div>
+    <% } %>
+  </section>
+  <% } else { %>
+  <section class="wrap message-page"><h1>The exhibition is closed right now.</h1><p>Please come back soon, or browse the <a href="/shop">shop</a>.</p></section>
+  <% } %>
+
+  <% if (upcoming.length) { %>
+  <section class="exhibit-band" aria-labelledby="upcoming-title">
+    <div class="wrap section stack gap-24">
+      <h2 id="upcoming-title" class="hf" style="font-size:34px">Coming soon</h2>
+      <div class="exhibit-cards" style="max-width:640px">
+        <% upcoming.forEach((e) => { %>
+        <div class="exhibit-card soon">
+          <img src="<%= e.cover_image_url %>" alt="" loading="lazy">
+          <span class="soon-tag">Coming soon</span>
+          <span class="hf" style="font-size:19px"><%= e.name %></span>
+          <span class="small" style="color:#E4D9CA"><%= e.summary %></span>
+        </div>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+  <% } %>
+</main>

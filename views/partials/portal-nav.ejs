@@ -1,0 +1,26 @@
+<%
+  const NAV = {
+    maker: { title: 'Vendor portal', items: [['Dashboard', '/artisan'], ['My products', '/artisan/products'], ['Add product', '/artisan/products/new'], ['Orders', '/artisan/orders'], ['Earnings', '/artisan/earnings'], ['Micro-funding', '/artisan/funding'], ['Incubator & learning', '/artisan/learning']] },
+    funder: { title: 'Funder dashboard', items: [['Dashboard', '/funder'], ['My investments', '/funder/investments']] },
+    admin: { title: 'Admin panel', items: [['Overview', '/admin'], ['Users', '/admin/users'], ['Products', '/admin/products'], ['Orders & payouts', '/admin/orders'], ['Micro-funding', '/admin/funding'], ['Content & revenue', '/admin/content']] },
+  };
+  const nav = NAV[user.role];
+  nav.items = nav.items.concat([['Accessibility', '/accessibility']]);
+  // The most specific matching link is the current page.
+  const current = nav.items.map((i) => i[1]).filter((h) => currentPath === h || currentPath.indexOf(h + '/') === 0).sort((a, b) => b.length - a.length)[0];
+  const exact = nav.items.some((i) => i[1] === currentPath) ? currentPath : current;
+%>
+<aside class="side" aria-label="<%= nav.title %>">
+  <a href="/" class="hf logo" style="color:var(--cream)" aria-label="Aseel home"><%= site.brand.name %></a>
+  <div class="stack gap-6">
+    <span class="eyebrow eyebrow-light" style="font-size:11px"><%= nav.title %></span>
+    <span style="font-size:15px"><%= user.full_name %></span>
+  </div>
+  <nav aria-label="<%= nav.title %>">
+    <ul class="plain-list">
+      <% nav.items.forEach(([t, h]) => { const on = h === exact; %>
+      <li><a class="item<%= on ? ' on' : '' %>" href="<%= h %>"<%- on ? ' aria-current="page"' : '' %>><%= t %></a></li>
+      <% }) %>
+    </ul>
+  </nav>
+</aside>
