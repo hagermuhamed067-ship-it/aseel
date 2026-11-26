@@ -1,16 +1,8 @@
-<%# One product in a grid. Expects `p` (an enriched product from data/store.js). %>
+<%# One product in a grid (Final Design): photo, name, "by" maker and the buyer price. Expects `p`. %>
 <article class="pcard" aria-labelledby="pc-<%= p.id %>">
-  <a href="/product/<%= p.id %>" class="pcard-img" tabindex="-1" aria-hidden="true">
-    <img src="<%= p.image %>" alt="" loading="lazy">
-    <span class="pcard-tags">
-      <% if (p.stock_quantity < 1) { %><span class="tag dark">Sold out</span><% } %>
-      <% if (p.ar_available) { %><span class="tag"><%- icon('ar', 12) %>AR</span><% } %>
-      <% if (p.in_exhibition) { %><span class="tag">360° exhibition</span><% } %>
-    </span>
-  </a>
+  <a href="/product/<%= p.id %>" class="pcard-img" tabindex="-1" aria-hidden="true"><img src="<%= p.image %>" alt="" loading="lazy"></a>
   <a href="/product/<%= p.id %>" class="pcard-name" id="pc-<%= p.id %>"><%= p.name %></a>
-  <span class="pcard-meta">by <%= p.maker_name %> · <%= MAKER_TYPE_LABEL[p.maker_type] %></span>
+  <span class="pcard-meta">by <%= p.maker_name %></span>
   <span class="pcard-price"><%= egp(p.buyer_price) %></span>
-  <% if (p.rating.n) { %><span class="pcard-meta"><%- stars(p.rating.avg, 13) %> <span aria-hidden="true"><%= p.rating.avg.toFixed(1) %></span> (<%= plural(p.rating.n, 'review') %>)</span><% } %>
   <span class="sr-only"><%= p.stock_quantity > 0 ? p.stock_quantity + ' in stock' : 'Sold out' %><%= p.ar_available ? ', AR preview available' : '' %><%= p.in_exhibition ? ', in the virtual exhibition' : '' %></span>
 </article>

@@ -11,6 +11,27 @@ module.exports = {
     imageAlt: 'A woman weaving a carpet by hand',
   },
 
+  // Home, after the hero (Final Design p. 6).
+  mission: {
+    eyebrow: 'About the platform',
+    title: 'A marketplace with a mission.',
+    text: 'Our vision is a fair market for heritage craft: we give makers a digital storefront, fair pricing tools, micro-funding and learning — and give buyers the story behind every piece.',
+    groups: [
+      { title: 'Artisans', text: 'Master craftspeople reach buyers directly and keep their craft alive.', image: '/img/products/p01.jpg' },
+      { title: 'Productive families', text: 'Home-based makers turn skills passed down at home into a steady income.', image: '/img/products/t19.jpg' },
+      { title: 'People of determination', text: 'An accessible platform built so every maker can sell — by touch, text or voice.', image: '/img/products/w07.jpg' },
+    ],
+  },
+
+  // Home, before the maker stories (Final Design p. 6).
+  story: {
+    eyebrow: 'The story of Aseel',
+    title: 'Objects with a soul.',
+    text: 'Aseel means “authentic”. The project began with a simple idea: the people who keep heritage crafts alive deserve a fair, accessible place to sell them — and buyers deserve to know who made what they bring home.',
+    image: '/img/site/horse.jpg',
+    words: ['Hands', 'Heritage', 'Family', 'Future'],
+  },
+
   exhibitionTeaser: {
     eyebrow: 'Virtual exhibitions',
     title: 'Walk the gallery from anywhere.',
@@ -62,6 +83,12 @@ module.exports = {
     address: 'Fustat Traditional Crafts Center, Old Cairo, Egypt',
     replyTime: 'We usually reply within two working days.',
   },
+
+  // Accessibility settings page (Final Design p. 8): the piece shown in the live preview.
+  accessibility: { previewProductId: 'sand-dune-vase' },
+
+  // Product page (Final Design p. 15): "4 in stock · ships in 2–3 days".
+  product: { shipsIn: '2–3 days' },
 
   // Demo-mode flags (System Design §6, item 4): emails and payments are simulated.
   demo: { showResetLinkOnScreen: true },

@@ -140,7 +140,7 @@ const products = ROWS.map(([name, makerId, makerPrice, categoryId, image, rank, 
   media: [{ url: image, media_type: 'image', alt_text: name, sort_order: 0 }],
 }));
 
-// The featured product of the design (several photos, a video, AR preview).
+// The featured product of the design (several photos and a video).
 products.unshift({
   id: 'qena-clay-water-jug',
   maker_id: 'u-om-mohamed',
@@ -153,8 +153,8 @@ products.unshift({
   stock_quantity: 4,
   status: 'published',
   maker_price: 1100,
-  ar_enabled: true,
-  ar_model_url: '/models/qena-clay-water-jug.glb',
+  ar_enabled: false,   // as in the Final Design (p. 15): no AR button for this piece
+  ar_model_url: null,
   in_exhibition: true,
   has_maker_story: true,
   created_at: hoursAgo(1),

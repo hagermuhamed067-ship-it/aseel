@@ -21,6 +21,7 @@ router.get('/exhibition', async (req, res) => {
   const exhibitions = await store.listExhibitions();
   const room = exhibitions.find((e) => e.status === 'open');
   res.render('pages/exhibition', {
+    layout: false,
     title: room ? room.name + ' · Virtual exhibition' : 'Virtual exhibition',
     room,
     upcoming: exhibitions.filter((e) => e.status === 'coming_soon'),

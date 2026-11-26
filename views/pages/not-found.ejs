@@ -1,13 +1,19 @@
-<main id="main" tabindex="-1" class="wrap message-page">
+<%# Error pages (Final Design p. 18). %>
+<main id="main" tabindex="-1" class="wrap message-page center-page">
+  <svg class="nf-mark" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M24 8h16M26 8v8c-8 4-12 11-12 20 0 11 8 20 18 20s18-9 18-20c0-9-4-16-12-20V8"/><path d="M16 34h32M18 42h28"/>
+  </svg>
   <% if (typeof serverError !== 'undefined' && serverError) { %>
-  <h1>Something went wrong.</h1>
+  <span class="eyebrow">Error 500</span>
+  <h1>Something went wrong</h1>
   <p>Please try again in a moment. If it keeps happening, <a href="/about#contact">tell us</a>.</p>
   <% } else { %>
-  <h1>We could not find that page.</h1>
-  <p>The piece may have been sold or moved. Try the shop or search for it.</p>
+  <span class="eyebrow">Error 404</span>
+  <h1>Page not found</h1>
+  <p>We could not find that page. It may have moved, or the link may be mistyped.</p>
   <% } %>
-  <div class="row" style="flex-wrap:wrap">
-    <a class="btn" href="/shop">Go to the shop</a>
-    <a class="btn line" href="/">Back to Home</a>
+  <div class="row" style="flex-wrap:wrap;justify-content:center">
+    <a class="btn" href="/">Go to the home page</a>
+    <a class="btn line" href="/shop">Visit the shop</a>
   </div>
 </main>

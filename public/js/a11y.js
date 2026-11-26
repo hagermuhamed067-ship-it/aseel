@@ -92,11 +92,11 @@
       set({ text_size: next }, 'Text size: ' + SIZE_LABEL[next]);
     } else if (b.id === 'a11y-contrast') {
       set({ high_contrast: !state.high_contrast }, state.high_contrast ? 'High contrast off' : 'High contrast on');
-    } else if (b.id === 'a11y-read') {
+    } else if (b.id === 'a11y-read' || b.getAttribute('data-a11y') === 'read') {
       toggleReadPage();
-    } else if (b.id === 'a11y-voice') {
+    } else if (b.id === 'a11y-voice' || b.getAttribute('data-a11y') === 'voice') {
       toggleListening();
-    } else if (b.id === 'a11y-open') {
+    } else if (b.id === 'a11y-open' || b.id === 'a11y-fab') {
       openPanel();
     } else if (b.classList.contains('flash-close')) {
       var wrap = b.closest('.flash-wrap');
@@ -129,7 +129,7 @@
 
   function setReading(on) {
     readingPage = on;
-    $$('#a11y-read').forEach(function (b) {
+    $$('#a11y-read, [data-a11y="read"]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', on ? 'Stop reading' : 'Read this page aloud');
     });
@@ -166,7 +166,7 @@
 
   function setListening(on) {
     listening = on;
-    $$('#a11y-voice').forEach(function (b) {
+    $$('#a11y-voice, [data-a11y="voice"]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', on ? 'Stop listening' : 'Give a voice command');
     });
@@ -234,7 +234,7 @@
   var forms = [$('#a11y-form'), $('#a11y-page-form')].filter(Boolean);
   var TOGGLE_KEYS = ['high_contrast', 'read_aloud', 'voice_commands', 'keyboard_navigation'];
   var lastFocus = null;
-  var speedText = function (v) { return '(' + Number(v).toFixed(2).replace(/0$/, '') + '×)'; };
+  var speedText = function (v) { return '(' + Number(v).toFixed(2) + '×)'; };
 
   function syncPanel() {
     forms.forEach(function (form) {

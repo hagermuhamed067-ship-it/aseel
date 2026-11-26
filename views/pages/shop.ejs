@@ -1,23 +1,20 @@
-<%# Shop — UC-06 (categories), UC-07 (search pieces or makers) and UC-08 (filter & sort across all crafts). %>
+<%# Shop — UC-06 (the four crafts) and UC-07 (search pieces or makers). Final Design pp. 9, 10 and 24 (no results).
+    Filtering and sorting (UC-08) are on the category pages. %>
 <main id="main" tabindex="-1" class="wrap page-top">
-  <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">Shop</li></ol></nav>
-
-  <div class="title-row">
-    <div class="stack gap-10">
-      <span class="eyebrow">Shop</span>
-      <h1><%= f.q ? 'Results for “' + f.q + '”' : 'Choose a craft.' %></h1>
-    </div>
+  <span class="eyebrow">Shop</span>
+  <div class="title-row" style="align-items:center">
+    <h1><%= f.q ? 'Search results' : 'Choose a craft.' %></h1>
     <form action="/shop" method="get" role="search" class="search" aria-label="Search pieces or makers">
       <%- icon('search') %>
       <label for="shop-q" class="sr-only">Search pieces or makers</label>
-      <input id="shop-q" name="q" value="<%= f.q %>" placeholder="Search pieces or makers" autocomplete="off">
+      <input id="shop-q" name="q" value="<%= f.q %>" placeholder="Search pieces or makers" autocomplete="off" enterkeyhint="search">
       <button type="button" class="icon-btn" id="search-voice" aria-label="Search by voice" title="Search by voice"><%- icon('mic') %></button>
-      <button type="submit" class="btn sm">Search</button>
+      <button type="submit" class="sr-only">Search</button>
     </form>
   </div>
 
   <% if (!f.q) { %>
-  <section aria-label="Categories" class="g2">
+  <section aria-label="Crafts" class="g2">
     <% categories.forEach((c) => { %>
     <a href="/shop/<%= c.slug %>" class="cat-big">
       <img src="<%= c.image_url %>" alt="" loading="lazy">
@@ -30,15 +27,19 @@
     </a>
     <% }) %>
   </section>
-  <h2 class="hf" style="font-size:34px;margin-top:24px">All pieces</h2>
+  <% } else if (!result.total) { %>
+  <section class="card empty" aria-live="polite">
+    <h2 class="hf" style="font-size:24px">No pieces found for “<%= f.q %>”.</h2>
+    <p class="small">Try another word, such as a craft, a material or a maker's name, or browse a category.</p>
+    <nav class="row-wrap" aria-label="Crafts"><% categories.forEach((c) => { %><a class="chip chip-link" href="/shop/<%= c.slug %>"><%= c.name %></a><% }) %></nav>
+  </section>
   <% } else { %>
-  <p class="small"><a href="/shop">← Back to all crafts</a></p>
-  <% } %>
-
-  <div class="catalog">
-    <%- include('../partials/catalog-filters') %>
-    <%- include('../partials/catalog-results') %>
+  <p class="small muted" role="status"><%= plural(result.total, 'piece') %> found for “<%= f.q %>” · <a href="/shop">Back to all crafts</a></p>
+  <div class="product-grid">
+    <% result.items.forEach((p) => { %><%- include('../partials/product-card', { p }) %><% }) %>
   </div>
+  <% if (result.pages > 1) { %><%- include('../partials/pager') %><% } %>
+  <% } %>
 </main>
 
 <script src="/js/catalog.js"></script>

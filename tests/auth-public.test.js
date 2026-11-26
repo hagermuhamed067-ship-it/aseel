@@ -14,9 +14,9 @@ test('public pages render', async () => {
   const c = client(srv.base);
   const pages = [
     ['/', 'Four crafts, one heritage.'], ['/shop', 'Choose a craft.'], ['/shop/pottery', 'Pottery'],
-    ['/shop/textiles?sort=price_asc&made_by=productive_family&in_stock=1', 'Textiles'], ['/shop?q=qena', 'Results for'],
+    ['/shop/textiles?sort=price_asc&made_by=productive_family&in_stock=1', 'Textiles'], ['/shop?q=qena', 'pieces found for “qena”'],
     ['/product/' + JUG, 'Price breakdown'], ['/exhibition', 'The Clay Room'], ['/about', 'We would love to hear from you.'],
-    ['/login', 'I am joining as'], ['/register', 'Create your account'], ['/forgot-password', 'Forgot password'], ['/accessibility', 'Use Aseel your way'],
+    ['/login', 'I am joining as'], ['/register', 'Create your account'], ['/forgot-password', 'Forgot password'], ['/accessibility', 'Make Aseel work your way.'],
   ];
   for (const [p, text] of pages) {
     const r = await c.req(p);
@@ -33,8 +33,9 @@ test('product page: price breakdown (BR-01), AR only with a model (BR-09), shipp
   const c = client(srv.base);
   const jug = (await c.req('/product/' + JUG)).text;
   assert.ok(jug.includes('EGP 1,100') && jug.includes('EGP 165') && jug.includes('EGP 1,265'));
-  assert.ok(jug.includes('id="ar-open"'));
-  assert.ok(jug.includes('EGP 85') && jug.includes('EGP 150'));
+  assert.ok(!jug.includes('id="ar-open"'), 'no AR for the jug (as in the Final Design)');
+  assert.ok(jug.includes('Standard EGP 85 · Express EGP 150') && jug.includes('in stock · ships in'));
+  assert.ok((await c.req('/product/' + uid('black-qena-vessel'))).text.includes('id="ar-open"'), 'AR when a 3D model is attached (BR-09)');
   const vase = (await c.req('/product/' + VASE)).text;
   assert.ok(vase.includes('EGP 864') && vase.includes('EGP 86') && vase.includes('EGP 950') && vase.includes('10%'));
   assert.ok(!vase.includes('id="ar-open"'));
@@ -42,9 +43,12 @@ test('product page: price breakdown (BR-01), AR only with a model (BR-09), shipp
 
 test('filters and sort (UC-08)', async () => {
   const c = client(srv.base);
-  assert.ok((await c.req('/shop?ar=1')).text.includes('of 3 pieces'));
-  const pod = (await c.req('/shop?made_by=person_of_determination&sort=price_desc')).text;
-  assert.ok(!pod.includes('by Om Mohamed'));
+  assert.ok((await c.req('/shop/pottery?ar=1')).text.includes('of 2 pieces'));
+  const pod = (await c.req('/shop/pottery?made_by=person_of_determination&sort=price_desc')).text;
+  assert.ok(!pod.includes('by Om Mohamed') && pod.includes('by Youssef Ahmed'));
+  const shop = (await c.req('/shop')).text;
+  assert.ok(shop.includes('Choose a craft.') && !shop.includes('id="filters-form"'), 'the shop shows the crafts only (Final Design p. 9)');
+  assert.ok((await c.req('/shop?q=brass+lantern')).text.includes('No pieces found for “brass lantern”'));
 });
 
 test('login errors and redirects (SD-1)', async () => {

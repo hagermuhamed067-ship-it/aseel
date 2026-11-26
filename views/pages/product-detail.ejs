@@ -40,7 +40,7 @@
           <span class="small muted"><%= MAKER_TYPE_LABEL[p.maker_type] %> · <%= p.maker_city %></span>
         </div>
         <% if (p.rating.n) { %>
-        <a href="#reviews" class="rating-link"><%- stars(p.rating.avg) %><span><%= p.rating.avg.toFixed(1) %> · <%= plural(p.rating.n, 'review') %></span></a>
+        <a href="#reviews" class="rating-link"><%- stars(p.rating.avg) %><span><%= p.rating.avg.toFixed(1) %> · <%= plural(p.rating.n, 'review') %> of this piece</span></a>
         <% } %>
       </div>
 
@@ -80,22 +80,17 @@
         <% } %>
         <% if (canBuy) { %>
         <form method="post" action="/favorites/<%= p.id %>">
-          <button class="btn line" aria-pressed="<%= isFavorite ? 'true' : 'false' %>"><%- icon(isFavorite ? 'heartFull' : 'heart') %><%= isFavorite ? 'Saved to favorites' : 'Save to favorites' %></button>
+          <button class="btn line" aria-pressed="<%= isFavorite ? 'true' : 'false' %>" aria-label="<%= isFavorite ? 'Saved to favorites' : 'Save to favorites' %>"><%- icon(isFavorite ? 'heartFull' : 'heart') %><%= isFavorite ? 'Saved' : 'Save' %></button>
         </form>
         <% } %>
       </div>
 
       <table class="spec">
         <caption class="sr-only">Details of <%= p.name %></caption>
-        <tr><th scope="row">Materials</th><td><%= p.materials || '—' %></td></tr>
         <tr><th scope="row">Dimensions</th><td><%= [p.dimensions, p.weight_kg ? p.weight_kg + ' kg' : ''].filter(Boolean).join(' · ') || '—' %></td></tr>
-        <tr><th scope="row">Availability</th><td><%= p.stock_quantity > 0 ? p.stock_quantity + ' in stock' : 'Out of stock' %></td></tr>
-        <tr><th scope="row">Shipping</th><td>
-          <ul class="ship-list">
-            <% shippingRates.forEach((r) => { %><li><%= SHIPPING_LABEL[r.method] %> · <%= egp(r.price) %> · <%= r.eta_text %></li><% }) %>
-          </ul>
-          <span class="small muted">One flat shipping fee per order, chosen at checkout.</span>
-        </td></tr>
+        <tr><th scope="row">Materials</th><td><%= p.materials || '—' %></td></tr>
+        <tr><th scope="row">Availability</th><td><%= p.stock_quantity > 0 ? p.stock_quantity + ' in stock · ships in ' + site.product.shipsIn : 'Out of stock' %></td></tr>
+        <tr><th scope="row">Shipping</th><td><%= shippingRates.map((r) => SHIPPING_LABEL[r.method] + ' ' + egp(r.price)).join(' · ') %></td></tr>
       </table>
     </section>
   </div>
@@ -105,7 +100,7 @@
   <div class="wrap">
     <h2 id="story-title" class="hf">Every piece tells a story</h2>
     <% if (p.story_available) { %>
-    <blockquote>“<%= p.maker_story %>”<span class="who">— <%= p.maker_name %>, <%= MAKER_TYPE_LABEL[p.maker_type].toLowerCase() %> from <%= p.maker_city %></span></blockquote>
+    <blockquote>“<%= p.maker_story %>” — <%= p.maker_name %></blockquote>
     <% } else { %>
     <p class="who" style="font-size:16px;margin-top:18px">Made by hand by <%= p.maker_name %> in <%= p.maker_city %>.</p>
     <% } %>
@@ -114,12 +109,7 @@
 
 <section class="wrap section stack gap-24" id="reviews" aria-labelledby="reviews-title" style="padding-bottom:0">
   <div class="section-head">
-    <div class="stack gap-10">
-      <h2 id="reviews-title" style="font-size:32px">Reviews of this piece</h2>
-      <% if (p.rating.n) { %>
-      <div class="rating-summary"><span class="hf"><%= p.rating.avg.toFixed(1) %></span><%- stars(p.rating.avg, 18) %><span class="small muted"><%= plural(p.rating.n, 'review') %></span></div>
-      <% } %>
-    </div>
+    <h2 id="reviews-title" style="font-size:32px">Reviews of this piece</h2>
     <% if (makerRating.n) { %><span class="small muted">Maker rating: <%= makerRating.avg.toFixed(1) %> / 5 across <%= plural(makerRating.n, 'review') %> of all <%= p.maker_name %>'s pieces</span><% } %>
   </div>
   <% if (!reviews.length) { %>

@@ -18,7 +18,25 @@
     </div>
   </section>
 
-  <section class="bg-sand-2" aria-labelledby="cats-title">
+  <section class="bg-sand-2" aria-labelledby="mission-title">
+    <div class="wrap section stack" style="gap:48px">
+      <div class="row" style="gap:48px;align-items:flex-end;flex-wrap:wrap">
+        <div class="stack gap-14" style="flex:1;min-width:280px"><span class="eyebrow"><%= site.mission.eyebrow %></span><h2 id="mission-title" style="font-size:48px"><%= site.mission.title %></h2></div>
+        <p style="flex:1;min-width:280px;font-size:16px;line-height:1.7;color:#4A3B32"><%= site.mission.text %></p>
+      </div>
+      <div class="g3">
+        <% site.mission.groups.forEach((g) => { %>
+        <article class="mission-card">
+          <img src="<%= g.image %>" alt="" loading="lazy">
+          <span class="shade" aria-hidden="true"></span>
+          <div class="mission-card-text"><h3 class="hf" style="font-size:22px"><%= g.title %></h3><p style="font-size:14px;line-height:1.5"><%= g.text %></p></div>
+        </article>
+        <% }) %>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="cats-title">
     <div class="wrap section stack" style="gap:34px">
       <div class="section-head">
         <div class="stack gap-10"><span class="eyebrow"><%= site.categoriesTeaser.eyebrow %></span><h2 id="cats-title"><%= site.categoriesTeaser.title %></h2></div>
@@ -30,7 +48,7 @@
           <img src="<%= c.image_url %>" alt="" loading="lazy">
           <div class="cat-tile-row">
             <span class="hf" style="font-size:21px"><%= c.name %></span>
-            <span class="small muted"><%= plural(c.product_count, 'piece') %> →</span>
+            <span class="small muted" aria-hidden="true">Explore →</span><span class="sr-only"><%= plural(c.product_count, 'piece') %></span>
           </div>
         </a>
         <% }) %>
@@ -62,7 +80,6 @@
         </article>
         <% }) %>
       </div>
-      <%- include('../partials/fee-note') %>
     </div>
   </section>
   <% } %>
@@ -95,6 +112,20 @@
           </div>
           <% } %>
         <% }) %>
+      </div>
+    </div>
+  </section>
+
+  <section class="story-split" aria-labelledby="story-title">
+    <div class="story-split-img" style="background-image:url(<%= site.story.image %>)" role="img" aria-label="A horse wearing a hand-woven heritage blanket">
+      <ul class="story-words" aria-hidden="true"><% site.story.words.forEach((w) => { %><li><%= w %></li><% }) %></ul>
+    </div>
+    <div class="story-split-text">
+      <div class="stack gap-18" style="max-width:470px">
+        <span class="eyebrow"><%= site.story.eyebrow %></span>
+        <h2 id="story-title" style="font-size:52px"><%= site.story.title %></h2>
+        <p style="font-size:16px;line-height:1.7;color:#4A3B32"><%= site.story.text %></p>
+        <a class="btn rust" href="/about" style="align-self:flex-start">Read our story <%- icon('arrow') %></a>
       </div>
     </div>
   </section>

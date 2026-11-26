@@ -6,6 +6,10 @@
       <button type="submit" class="icon-btn" aria-label="Close accessibility settings" value="close"><%- icon('close', 20) %></button>
     </div>
     <p class="small muted"><%= user ? 'Your choices are saved to your account.' : 'Your choices are saved in this browser.' %></p>
+    <div class="row" style="flex-wrap:wrap;padding:6px 0 4px">
+      <button type="button" class="btn md line" data-a11y="read" aria-pressed="false"><%- icon('speak', 16) %>Read this page</button>
+      <button type="button" class="btn md line" data-a11y="voice" aria-pressed="false"><%- icon('mic', 16) %>Voice command</button>
+    </div>
 
     <fieldset class="a11y-group">
       <legend>Text size</legend>

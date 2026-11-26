@@ -61,7 +61,7 @@ router.post('/logout', (req, res, next) => {
 // ---------- Create account (UC-01, AD-1) ----------
 async function registerView(res, form, errors, status) {
   return res.status(status || 200).render('pages/register', Object.assign({}, AUTH, {
-    title: 'Create account', accountTypes: ACCOUNT_TYPES, makerTypes: MAKER_TYPE_OPTIONS,
+    title: 'Create account', sideQuote: 'Join the makers, buyers and supporters of heritage.', accountTypes: ACCOUNT_TYPES, makerTypes: MAKER_TYPE_OPTIONS,
     crafts: (await store.listCategories()).map((c) => c.name), minPassword: store.MIN_PASSWORD_LENGTH, form, errors,
   }));
 }

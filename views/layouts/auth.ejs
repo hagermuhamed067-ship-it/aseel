@@ -13,15 +13,12 @@
 <div class="auth-shell">
   <%- include('../partials/auth-side') %>
   <div class="auth-main">
-    <div class="auth-top">
-      <a href="/" class="auth-home">← Back to Aseel</a>
-      <%- include('../partials/a11y-toolbar') %>
-    </div>
     <main id="main" class="auth-content" tabindex="-1">
       <%- body %>
     </main>
   </div>
 </div>
+<%- include('../partials/a11y-fab') %>
 <%- include('../partials/a11y-panel') %>
 <div id="a11y-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 <script src="/js/a11y.js"></script>

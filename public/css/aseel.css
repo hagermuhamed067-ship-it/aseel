@@ -511,6 +511,29 @@ html.hc .ai-box, html.hc .gateway, html.hc .lesson-card { background: #FFF; bord
 .seg-big .seg-opt:nth-child(3) span { font-size: 18px; } .seg-big .seg-opt:nth-child(4) span { font-size: 21px; }
 .preview-text { font-size: 16px; line-height: 1.6; background: var(--paper); padding: 14px 16px; border-left: 3px solid var(--olive); }
 
+/* ---------- visual review (Final Design) ---------- */
+.fab { position: fixed; right: 28px; bottom: 28px; height: 52px; padding: 0 20px 0 14px; border-radius: 26px; border: 2px solid var(--cream); background: var(--wine); color: var(--cream); display: flex; align-items: center; gap: 10px; font: 14px 'Inter', sans-serif; box-shadow: 0 6px 18px rgba(42, 30, 24, .25); z-index: 50; cursor: pointer; }
+.fab:hover { filter: brightness(1.15); }
+.a11ybar button.a11y-aplus { font: 500 13px 'Inter', sans-serif; }
+.hero-text { max-width: 470px; }
+.hero-text h1 { font-size: 64px; }
+.mission-card { position: relative; height: 230px; overflow: hidden; margin: 0; }
+.mission-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mission-card .shade { position: absolute; inset: 0; background: linear-gradient(rgba(20, 14, 10, .15), rgba(20, 14, 10, .78)); }
+.mission-card-text { position: absolute; left: 24px; right: 24px; bottom: 22px; color: var(--cream); display: flex; flex-direction: column; gap: 8px; }
+.story-split { display: flex; min-height: 560px; }
+.story-split-img { flex: 1; position: relative; background-size: cover; background-position: center; min-height: 360px; }
+.story-words { position: absolute; left: 40px; bottom: 40px; margin: 0; padding: 14px 16px; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--cream); background: rgba(20, 14, 10, .55); }
+.story-split-text { flex: 1; display: flex; align-items: center; padding: 80px 72px; }
+.product-grid { grid-template-columns: repeat(4, 1fr); }
+.room-body { margin: 0; background: #1E1A10; }
+.room-full { display: block; width: 100vw; height: 100vh; border: 0; }
+.a11y-page { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+.a11y-preview { position: sticky; top: 16px; }
+.center-page { align-items: center; text-align: center; margin: 0 auto; }
+.nf-mark { width: 72px; height: 72px; color: var(--rust); }
+html.hc .fab { background: #000; color: #FFF; border-color: #FFF; }
+
 /* ---------- smaller screens ---------- */
 @media (max-width: 1100px) {
   .wrap { padding: 0 32px; }
@@ -523,7 +546,9 @@ html.hc .ai-box, html.hc .gateway, html.hc .lesson-card { background: #FFF; bord
   .product-grid { grid-template-columns: repeat(2, 1fr); }
   .auth-side { display: none; }
   .footer-social { margin-right: 0; }
-  .checkout-grid { grid-template-columns: 1fr; }
+  .checkout-grid, .a11y-page { grid-template-columns: 1fr; }
+  .story-split { flex-direction: column; }
+  .story-split-text { padding: 48px 32px; }
   .summary-col { position: static; }
   .side { flex-basis: 210px; }
   .pmain, .portal-top { padding-left: 24px; padding-right: 24px; }

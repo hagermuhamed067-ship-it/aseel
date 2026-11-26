@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Final Design viewer</title>
+<style>body{margin:0;background:#555;font:14px sans-serif;color:#fff}#bar{position:fixed;top:0;left:0;right:0;background:#222;padding:6px 10px;z-index:2}canvas{display:block;margin:40px auto 0;background:#fff;max-width:100%}</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head><body>
+<div id="bar">Page <span id="n">-</span> / <span id="t">-</span></div>
+<canvas id="c"></canvas>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let doc;
+// One page, scaled to the window width.
+async function show(p) {
+  const page = await doc.getPage(p);
+  const vp1 = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: Math.min(1400 / vp1.width, 2.5) });
+  const c = document.getElementById('c');
+  c.style.display = 'block'; c.width = vp.width; c.height = vp.height;
+  await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  document.getElementById('n').textContent = p;
+  window.pageText = (await page.getTextContent()).items.map((i) => i.str).join(' ');
+  window.rendered = p;
+}
+// Several pages stacked at a given width; returns their text.
+async function showMany(pages, width = 1300) {
+  document.querySelectorAll('canvas.m').forEach((c) => c.remove());
+  document.getElementById('c').style.display = 'none';
+  const texts = [];
+  for (const p of pages) {
+    const page = await doc.getPage(p);
+    const vp1 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: width / vp1.width });
+    const c = document.createElement('canvas'); c.className = 'm'; c.width = vp.width; c.height = vp.height;
+    c.style.cssText = 'display:block;margin:12px auto;width:' + width + 'px;outline:3px solid #f80';
+    document.body.appendChild(c);
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    texts.push(p + ': ' + (await page.getTextContent()).items.map((i) => i.str).join(' ').replace(/\s+/g, ' '));
+  }
+  document.getElementById('n').textContent = pages.join(', ');
+  window.scrollTo(0, 0);
+  return texts;
+}
+window.show = show; window.showMany = showMany;
+pdfjsLib.getDocument('/final.pdf').promise.then(async (d) => {
+  doc = d; document.getElementById('t').textContent = d.numPages; window.numPages = d.numPages;
+  await show(Number(location.hash.slice(1)) || 1);
+});
+</script></body></html>

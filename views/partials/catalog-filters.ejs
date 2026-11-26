@@ -1,16 +1,15 @@
 <%# Filters (UC-08): price range, maker type, in stock, AR, in the virtual exhibition, has the maker's story. %>
 <form action="<%= formAction %>" method="get" class="filters" aria-labelledby="filters-title" id="filters-form">
-  <h2 id="filters-title" class="hf">Filters<% if (activeFilters) { %> <span class="small muted">(<%= activeFilters %> on)</span><% } %></h2>
+  <h2 id="filters-title" class="sr-only">Filters<% if (activeFilters) { %> (<%= activeFilters %> on)<% } %></h2>
   <% if (f.q) { %><input type="hidden" name="q" value="<%= f.q %>"><% } %>
   <% if (f.sort !== 'newest') { %><input type="hidden" name="sort" value="<%= f.sort %>"><% } %>
 
   <fieldset class="filter-group">
     <legend>Price (EGP)</legend>
     <div class="price-row">
-      <label class="lbl" style="flex:1">Min<input class="in" type="number" min="0" step="1" inputmode="numeric" name="min" value="<%= f.min !== null ? f.min : '' %>"></label>
-      <label class="lbl" style="flex:1">Max<input class="in" type="number" min="0" step="1" inputmode="numeric" name="max" value="<%= f.max !== null ? f.max : '' %>"></label>
+      <label class="lbl" style="flex:1">Min<input class="in" type="number" min="0" step="1" inputmode="numeric" name="min" placeholder="300" value="<%= f.min !== null ? f.min : '' %>"></label>
+      <label class="lbl" style="flex:1">Max<input class="in" type="number" min="0" step="1" inputmode="numeric" name="max" placeholder="10,000" value="<%= f.max !== null ? f.max : '' %>"></label>
     </div>
-    <span class="field-hint">The price buyers pay, fee included.</span>
   </fieldset>
 
   <fieldset class="filter-group">
