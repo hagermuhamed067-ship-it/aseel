@@ -1,141 +1,160 @@
-<%# Add / edit product — UC-19 (details, flags, draft / publish), UC-20 (automatic fee, BR-01/02), UC-21 (AI pricing assistant),
-    UC-22 (describe by voice), UC-23 (photos & videos), BR-09 (AR only with a 3D model). AD-2, SD-2. %>
+<%# Add / edit product (Final Design p. 30) — UC-19 (details, showcase flags, draft / publish), UC-20 (fee added on top, BR-01/02),
+    UC-21 (AI pricing assistant: total cost ÷ (1 − margin)), UC-22 (describe by voice), UC-23 (photos & videos), BR-09 (AR only with a
+    3D model). AD-2, SD-2. The server repeats every calculation when the form is saved. %>
 <%
   const err = (k) => errors[k] ? 'aria-invalid="true" aria-describedby="err-' + k + '"' : '';
   const errCount = Object.keys(errors).length;
   const action = product ? '/artisan/products/' + product.id : '/artisan/products';
-  const feePct = Math.round(feeRate * 100);
+  const feePct = percent(feeRate);
+  const media = product ? product.media : [];
+  const mainPhoto = (media.find((m) => m.media_type === 'image') || {}).url || '';
+  const margin = form.pricing_margin === '' ? String(defaultMargin) : form.pricing_margin;
 %>
-<div class="portal-head">
-  <div class="stack gap-6">
-    <span class="eyebrow"><%= product ? 'Edit product' : 'Add product' %></span>
-    <h1 class="hf" style="font-size:40px"><%= product ? product.name : 'A new piece' %></h1>
-    <% if (product) { %><span><%- pill(product.status) %> <% if (product.status === 'published') { %><a class="small" href="/product/<%= product.id %>">View in the shop</a><% } %></span><% } %>
+<form method="post" action="<%= action %>" enctype="multipart/form-data" class="stack gap-24" id="product-form" novalidate
+      data-fee-rate="<%= feeRate %>" data-max-photos="<%= limits.photos %>" data-max-videos="<%= limits.videos %>">
+  <div class="portal-head">
+    <div class="stack gap-6">
+      <span class="eyebrow">My products</span>
+      <h1 class="hf" style="font-size:40px"><%= product ? 'Edit ' + product.name : 'Add a new product' %></h1>
+      <% if (product) { %><span class="row" style="gap:10px;align-items:center"><%- pill(product.status) %><% if (product.status === 'published') { %><a class="small" href="/product/<%= product.id %>">View in the shop</a><% } %></span><% } %>
+    </div>
+    <div class="row" style="gap:10px;flex-wrap:wrap">
+      <button class="btn line" name="action" value="draft"><%= product && product.status === 'published' ? 'Move to drafts' : 'Save draft' %></button>
+      <button class="btn" name="action" value="publish"><%= product && product.status === 'published' ? 'Save changes' : 'Publish product' %></button>
+    </div>
   </div>
-  <a class="btn line" href="/artisan/products">Back to my products</a>
-</div>
-
-<form method="post" action="<%= action %>" enctype="multipart/form-data" class="stack gap-24" id="product-form" novalidate data-fee-rate="<%= feeRate %>">
   <% if (errCount) { %><div class="form-alert" role="alert"><strong>Please check <%= errCount === 1 ? 'one field' : errCount + ' fields' %> below.</strong></div><% } %>
 
-  <fieldset class="card stack gap-14">
-    <legend class="hf step-legend">About the piece</legend>
-    <label class="lbl"><span class="lbl-text">Name <span class="req" aria-hidden="true">*</span></span>
-      <input class="in" name="name" value="<%= form.name %>" required maxlength="120" <%- err('name') %>>
-      <% if (errors.name) { %><span class="field-error" id="err-name"><%= errors.name %></span><% } %></label>
-    <div class="g2" style="gap:14px">
-      <label class="lbl"><span class="lbl-text">Category <span class="req" aria-hidden="true">*</span></span>
-        <select class="in" name="category_id" required <%- err('category_id') %>>
-          <option value="">Choose…</option>
-          <% categories.forEach((c) => { %><option value="<%= c.id %>" <%= form.category_id === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% }) %>
-        </select>
-        <% if (errors.category_id) { %><span class="field-error" id="err-category_id"><%= errors.category_id %></span><% } %></label>
-      <label class="lbl"><span class="lbl-text">How many do you have? <span class="req" aria-hidden="true">*</span></span>
-        <input class="in" type="number" name="stock_quantity" min="0" step="1" value="<%= form.stock_quantity %>" required <%- err('stock_quantity') %>>
-        <% if (errors.stock_quantity) { %><span class="field-error" id="err-stock_quantity"><%= errors.stock_quantity %></span><% } %></label>
-    </div>
-    <div class="lbl">
-      <div class="row" style="justify-content:space-between;align-items:center"><label for="description" class="lbl-text">Description</label>
-        <button type="button" class="btn sm line" data-dictate="description" aria-pressed="false"><%- icon('mic', 16) %>Describe by voice</button></div>
-      <textarea class="in" id="description" name="description" maxlength="3000" aria-describedby="dictate-status"><%= form.description %></textarea>
-      <span class="field-hint" id="dictate-status" aria-live="polite">Type, or press “Describe by voice” and speak — your words appear here.</span>
-    </div>
-    <div class="g3" style="gap:14px">
-      <label class="lbl"><span class="lbl-text">Materials</span><input class="in" name="materials" value="<%= form.materials %>" placeholder="e.g. Qena clay, natural glaze"></label>
-      <label class="lbl"><span class="lbl-text">Dimensions</span><input class="in" name="dimensions" value="<%= form.dimensions %>" placeholder="e.g. 24 × 30 cm"></label>
-      <label class="lbl"><span class="lbl-text">Weight (kg)</span><input class="in" type="number" name="weight_kg" min="0" step="0.01" value="<%= form.weight_kg %>" <%- err('weight_kg') %>>
-        <% if (errors.weight_kg) { %><span class="field-error" id="err-weight_kg"><%= errors.weight_kg %></span><% } %></label>
-    </div>
-  </fieldset>
-
-  <fieldset class="card stack gap-14">
-    <legend class="hf step-legend">Price</legend>
-    <div class="g2" style="gap:22px;align-items:start">
-      <div class="stack gap-14">
-        <label class="lbl"><span class="lbl-text">Your price (EGP) <span class="req" aria-hidden="true">*</span></span>
-          <input class="in" type="number" name="maker_price" id="maker-price" min="1" step="1" value="<%= form.maker_price %>" required aria-describedby="fee-preview<%= errors.maker_price ? ' err-maker_price' : '' %>" <%- errors.maker_price ? 'aria-invalid="true"' : '' %>>
-          <% if (errors.maker_price) { %><span class="field-error" id="err-maker_price"><%= errors.maker_price %></span><% } %></label>
-        <div class="note breakdown" id="fee-preview" aria-live="polite">
-          <div class="kv"><span>You receive (in full)</span><span id="fp-maker">—</span></div>
-          <div class="kv"><span>Aseel service fee (<%= feePct %>%, added on top)</span><span id="fp-fee">—</span></div>
-          <div class="kv total"><span>Buyers pay</span><span id="fp-buyer">—</span></div>
+  <div class="product-form-grid">
+    <div class="stack gap-18">
+      <fieldset class="card stack gap-14">
+        <legend class="hf step-legend">Product details</legend>
+        <label class="lbl"><span class="lbl-text">Product name</span>
+          <input class="in" name="name" value="<%= form.name %>" required maxlength="120" <%- err('name') %>>
+          <% if (errors.name) { %><span class="field-error" id="err-name"><%= errors.name %></span><% } %></label>
+        <div class="g2" style="gap:14px">
+          <label class="lbl"><span class="lbl-text">Category</span>
+            <select class="in" name="category_id" required <%- err('category_id') %>>
+              <option value="">Choose…</option>
+              <% categories.forEach((c) => { %><option value="<%= c.id %>" <%= form.category_id === String(c.id) ? 'selected' : '' %>><%= c.name %></option><% }) %>
+            </select>
+            <% if (errors.category_id) { %><span class="field-error" id="err-category_id"><%= errors.category_id %></span><% } %></label>
+          <label class="lbl"><span class="lbl-text">Stock quantity</span>
+            <input class="in" type="number" name="stock_quantity" min="0" step="1" value="<%= form.stock_quantity %>" required <%- err('stock_quantity') %>>
+            <% if (errors.stock_quantity) { %><span class="field-error" id="err-stock_quantity"><%= errors.stock_quantity %></span><% } %></label>
         </div>
-        <p class="small muted">Your fee rate comes from your maker type (<%= MAKER_TYPE_LABEL[profile.maker_type] %>) and is rounded to the nearest pound.</p>
-      </div>
+        <label class="lbl"><span class="lbl-text">Description</span>
+          <textarea class="in" id="description" name="description" maxlength="3000" aria-describedby="dictate-status"><%= form.description %></textarea></label>
+        <div class="g2" style="gap:14px">
+          <label class="lbl"><span class="lbl-text">Materials</span><input class="in" name="materials" value="<%= form.materials %>"></label>
+          <label class="lbl"><span class="lbl-text">Dimensions</span><input class="in" name="dimensions" value="<%= form.dimensions %>"></label>
+        </div>
+        <input type="hidden" name="weight_kg" value="<%= form.weight_kg %>">
+        <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
+          <button type="button" class="btn sm olive" data-dictate="description" aria-pressed="false"><%- icon('mic', 16) %>Describe by voice</button>
+          <span class="small muted" id="dictate-status" aria-live="polite"></span>
+        </div>
+      </fieldset>
 
-      <div class="ai-box stack gap-10" aria-labelledby="ai-title">
-        <h3 id="ai-title" class="hf" style="font-size:18px"><span class="ai">AI</span> pricing assistant</h3>
-        <p class="small">Enter your costs; the assistant suggests a fair price: <span class="formula">total cost ÷ (1 − margin)</span>.</p>
+      <fieldset class="card stack gap-14">
+        <legend class="hf step-legend">Photos and videos</legend>
+        <div class="upload-row" id="photo-preview" aria-live="polite">
+          <% media.forEach((m, i) => { %>
+          <figure class="upload-item">
+            <% if (m.media_type === 'video') { %><video src="<%= m.url %>" controls preload="metadata" aria-label="Video <%= i + 1 %> of <%= product.name %>"></video>
+            <% } else { %><img src="<%= m.url %>" alt="Photo <%= i + 1 %> of <%= product.name %>"><% } %>
+            <figcaption class="small muted"><%= m.url === mainPhoto ? 'Shown in the shop' : m.media_type === 'video' ? 'Video' : 'Photo' %> ·
+              <button class="linkbtn" formaction="/artisan/products/<%= product.id %>/media/remove" formenctype="application/x-www-form-urlencoded" formnovalidate
+                      name="url" value="<%= m.url %>" data-confirm="Remove this file from the product?">Remove<span class="sr-only"> <%= m.media_type %> <%= i + 1 %></span></button></figcaption>
+          </figure>
+          <% }) %>
+          <label class="upload-tile"><span aria-hidden="true">+</span> Add photo
+            <input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple data-preview="photo-preview" class="sr-only" aria-describedby="media-hint<%= errors.photos ? ' err-photos' : '' %>"></label>
+          <label class="upload-tile"><span aria-hidden="true">+</span> Add video
+            <input type="file" name="videos" accept="video/mp4,video/webm" multiple data-preview="photo-preview" class="sr-only" aria-describedby="media-hint"></label>
+        </div>
+        <% if (errors.photos) { %><span class="field-error" id="err-photos"><%= errors.photos %></span><% } %>
+        <p class="small muted" id="media-hint">Photos: JPG, PNG or WebP, up to <%= limits.photos %>. Videos: MP4 or WebM, up to <%= limits.videos %> (<%= limits.videoMb %> MB each). The first photo is shown in the shop.</p>
+      </fieldset>
+
+      <fieldset class="card stack gap-14">
+        <legend class="hf step-legend">Showcase</legend>
+        <label class="check"><input type="checkbox" name="in_exhibition" value="1" <%= form.in_exhibition ? 'checked' : '' %>><span>Show this piece in the virtual exhibition</span></label>
+        <label class="check"><input type="checkbox" name="has_maker_story" value="1" id="story-flag" <%= form.has_maker_story ? 'checked' : '' %>><span>Show my maker's story on this product</span></label>
+        <div class="lbl" id="story-field" <%= form.has_maker_story ? '' : 'hidden' %>>
+          <label for="story" class="lbl-text">Your story (shown on every piece with this option)</label>
+          <textarea class="in" id="story" name="story" maxlength="1200" <%- err('story') %>><%= form.story %></textarea>
+          <% if (errors.story) { %><span class="field-error" id="err-story"><%= errors.story %></span><% } %>
+        </div>
+        <label class="check"><input type="checkbox" name="ar_enabled" value="1" id="ar-enabled" <%= form.ar_enabled ? 'checked' : '' %>><span>Offer an AR preview (needs a 3D model link)</span></label>
+        <label class="lbl"><span class="lbl-text">AR model link (.glb / .usdz)</span>
+          <input class="in" name="ar_model_url" value="<%= form.ar_model_url %>" placeholder="https://" <%- err('ar_model_url') %>>
+          <% if (errors.ar_model_url) { %><span class="field-error" id="err-ar_model_url"><%= errors.ar_model_url %></span><% } %></label>
+      </fieldset>
+
+      <fieldset class="paper stack gap-14">
+        <legend class="hf step-legend">Your price and what buyers pay</legend>
+        <div class="price-line">
+          <label class="lbl"><span class="lbl-text">Your price (EGP) — you receive this in full</span>
+            <input class="in" type="number" name="maker_price" id="maker-price" min="1" step="1" value="<%= form.maker_price %>" required aria-describedby="fee-note<%= errors.maker_price ? ' err-maker_price' : '' %>" <%- errors.maker_price ? 'aria-invalid="true"' : '' %>></label>
+          <span class="op" aria-hidden="true">+</span>
+          <div class="lbl"><span class="lbl-text" id="fee-label">Aseel service fee (<%= feePct %>)</span><output class="in out" id="fp-fee" aria-labelledby="fee-label" aria-live="polite">—</output></div>
+          <span class="op" aria-hidden="true">=</span>
+          <div class="lbl"><span class="lbl-text" id="buyer-label">Buyers pay</span><output class="buyer-chip" id="fp-buyer" aria-labelledby="buyer-label" aria-live="polite">—</output></div>
+        </div>
+        <% if (errors.maker_price) { %><span class="field-error" id="err-maker_price"><%= errors.maker_price %></span><% } %>
+        <p class="small" id="fee-note">The service fee is calculated automatically whenever you set or change your price, and it is added on top — it is never deducted from your price. Rates: <%= percent(feeRates.artisan) %> for artisans and productive families, <%= percent(feeRates.person_of_determination) %> for people of determination. Fees are rounded to the nearest pound.</p>
+      </fieldset>
+    </div>
+
+    <aside class="stack gap-18">
+      <section class="ai-panel stack gap-14" aria-labelledby="ai-title">
+        <div class="row" style="gap:12px;align-items:center">
+          <span class="ai-ic" aria-hidden="true">✦</span>
+          <div class="stack"><h2 id="ai-title" class="hf" style="font-size:20px">AI pricing assistant</h2><span class="small">A fair price for your materials and effort</span></div>
+        </div>
         <div class="g2" style="gap:10px">
           <label class="lbl">Materials (EGP)<input class="in" type="number" min="0" step="1" name="pricing_materials" value="<%= form.pricing_materials %>" data-ai></label>
-          <label class="lbl">Packaging (EGP)<input class="in" type="number" min="0" step="1" name="pricing_packaging" value="<%= form.pricing_packaging %>" data-ai></label>
           <label class="lbl">Hours of work<input class="in" type="number" min="0" step="0.5" name="pricing_hours" value="<%= form.pricing_hours %>" data-ai></label>
-          <label class="lbl">Your hourly rate (EGP)<input class="in" type="number" min="0" step="1" name="pricing_hour_rate" value="<%= form.pricing_hour_rate %>" data-ai></label>
+          <label class="lbl">Hourly rate (EGP)<input class="in" type="number" min="0" step="1" name="pricing_hour_rate" value="<%= form.pricing_hour_rate %>" data-ai></label>
+          <label class="lbl">Packaging (EGP)<input class="in" type="number" min="0" step="1" name="pricing_packaging" value="<%= form.pricing_packaging %>" data-ai></label>
         </div>
-        <label class="lbl">Margin (%)<input class="in" type="number" min="0" max="99" step="1" name="pricing_margin" value="<%= form.pricing_margin %>" data-ai <%- err('pricing_margin') %>>
-          <% if (errors.pricing_margin) { %><span class="field-error" id="err-pricing_margin"><%= errors.pricing_margin %></span><% } %></label>
-        <div class="stack gap-6" aria-live="polite" id="ai-result">
-          <div class="kv small"><span>Total cost = materials + hours × rate + packaging</span><span id="ai-cost">—</span></div>
-          <div class="kv"><span>Suggested fair price</span><strong style="font-weight:500" id="ai-price">—</strong></div>
+        <div class="lbl">
+          <div class="row" style="justify-content:space-between"><label for="margin">Profit margin</label><span id="margin-out"><%= margin %>% of the price</span></div>
+          <input type="range" id="margin" name="pricing_margin" min="0" max="90" step="1" value="<%= margin %>" data-ai aria-describedby="margin-out" <%- err('pricing_margin') %>>
+          <% if (errors.pricing_margin) { %><span class="field-error" id="err-pricing_margin"><%= errors.pricing_margin %></span><% } %>
         </div>
-        <button type="button" class="btn md olive" id="ai-use" disabled>Use this price</button>
-      </div>
-    </div>
-  </fieldset>
+        <div class="ai-result stack gap-10" aria-live="polite">
+          <div class="kv"><span>Total cost</span><span id="ai-cost">—</span></div>
+          <span class="small ai-sub" id="ai-cost-detail"></span>
+          <div class="kv"><span>Your profit</span><span id="ai-profit">—</span></div>
+          <span class="small ai-sub" id="ai-profit-detail"></span>
+          <div class="kv total"><span>Suggested fair price</span><span id="ai-price">—</span></div>
+          <span class="small ai-sub" id="ai-price-detail"></span>
+          <div class="kv small"><span>+ Aseel service fee (<%= feePct %>)</span><span id="ai-fee">—</span></div>
+          <div class="kv"><span>Buyers pay</span><span id="ai-buyer">—</span></div>
+        </div>
+        <button type="button" class="btn md olive wide" id="ai-use" disabled>Use this price</button>
+      </section>
 
-  <fieldset class="card stack gap-14">
-    <legend class="hf step-legend">Photos and video</legend>
-    <% if (product && product.media.length) { %><p class="small muted"><%= plural(product.media.length, 'file') %> already added — see “Current photos and videos” below.</p><% } %>
-    <div class="g2" style="gap:14px">
-      <label class="lbl"><span class="lbl-text">Add photos (JPG, PNG, WebP)</span><input class="in" type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple data-preview="photo-preview" <%- err('photos') %>></label>
-      <label class="lbl"><span class="lbl-text">Add a video (MP4, WebM, MOV)</span><input class="in" type="file" name="videos" accept="video/mp4,video/webm,video/quicktime" data-preview="photo-preview"></label>
-    </div>
-    <% if (errors.photos) { %><span class="field-error" id="err-photos"><%= errors.photos %></span><% } %>
-    <div class="preview-grid" id="photo-preview" aria-live="polite"></div>
-    <p class="small muted">The first photo is shown in the shop. Each photo's description for screen readers is the product name.</p>
-  </fieldset>
-
-  <fieldset class="card stack gap-14">
-    <legend class="hf step-legend">Show your piece</legend>
-    <label class="check"><input type="checkbox" name="ar_enabled" value="1" id="ar-enabled" <%= form.ar_enabled ? 'checked' : '' %>>
-      <span><strong style="font-weight:500">AR preview</strong> — buyers can “View in your room”. Needs a 3D model.</span></label>
-    <label class="lbl" id="ar-field" <%= form.ar_enabled ? '' : 'hidden' %>><span class="lbl-text">Link to the 3D model (.glb or .gltf)</span>
-      <input class="in" name="ar_model_url" value="<%= form.ar_model_url %>" placeholder="/models/my-piece.glb or https://…/model.glb" <%- err('ar_model_url') %>>
-      <% if (errors.ar_model_url) { %><span class="field-error" id="err-ar_model_url"><%= errors.ar_model_url %></span><% } %></label>
-    <label class="check"><input type="checkbox" name="in_exhibition" value="1" <%= form.in_exhibition ? 'checked' : '' %>>
-      <span><strong style="font-weight:500">Show in the virtual exhibition</strong> (The Clay Room is for pottery).</span></label>
-    <label class="check"><input type="checkbox" name="has_maker_story" value="1" id="story-flag" <%= form.has_maker_story ? 'checked' : '' %>>
-      <span><strong style="font-weight:500">Show my story</strong> on this product page.</span></label>
-    <div class="lbl" id="story-field" <%= form.has_maker_story ? '' : 'hidden' %>>
-      <div class="row" style="justify-content:space-between;align-items:center"><label for="story" class="lbl-text">Your story (shown with all your pieces that have this option)</label>
-        <button type="button" class="btn sm line" data-dictate="story" aria-pressed="false"><%- icon('mic', 16) %>Tell it by voice</button></div>
-      <textarea class="in" id="story" name="story" maxlength="1200" <%- err('story') %>><%= form.story %></textarea>
-      <% if (errors.story) { %><span class="field-error" id="err-story"><%= errors.story %></span><% } %>
-    </div>
-  </fieldset>
-
-  <div class="row" style="flex-wrap:wrap;justify-content:flex-end">
-    <button class="btn line" name="action" value="draft">Save as draft</button>
-    <button class="btn" name="action" value="publish"><%= product && product.status === 'published' ? 'Save and keep live' : 'Publish' %></button>
+      <section class="stack gap-10" aria-labelledby="pv-title">
+        <h2 id="pv-title" class="eyebrow">Preview in the shop</h2>
+        <div class="pcard" aria-hidden="true">
+          <span class="pcard-img"><img id="pv-img" src="<%= mainPhoto %>" alt="" <%- mainPhoto ? '' : 'hidden' %>><span class="pv-empty" id="pv-empty" <%- mainPhoto ? 'hidden' : '' %>>Your first photo appears here</span></span>
+          <span class="pcard-name" id="pv-name"><%= form.name || 'Product name' %></span>
+          <span class="pcard-meta">by <%= user.full_name %></span>
+          <span class="pcard-price" id="pv-price">—</span>
+        </div>
+      </section>
+    </aside>
   </div>
 </form>
 
-<% if (product && product.media.length) { %>
-<section class="card stack gap-14" aria-labelledby="media-title">
-  <h2 id="media-title" class="hf" style="font-size:22px">Current photos and videos</h2>
-  <ul class="preview-grid plain-list">
-    <% product.media.forEach((m, i) => { %>
-    <li class="stack gap-6">
-      <% if (m.media_type === 'video') { %><video src="<%= m.url %>" controls preload="metadata" aria-label="Video <%= i + 1 %> of <%= product.name %>"></video>
-      <% } else { %><img src="<%= m.url %>" alt="Photo <%= i + 1 %> of <%= product.name %>"><% } %>
-      <span class="small muted"><%= i === 0 && m.media_type === 'image' ? 'Main photo' : m.media_type === 'video' ? 'Video' : 'Photo ' + (i + 1) %></span>
-      <form method="post" action="/artisan/products/<%= product.id %>/media/remove" class="inline-form" data-confirm="Remove this file from the product?">
-        <input type="hidden" name="url" value="<%= m.url %>"><button class="linkbtn">Remove<span class="sr-only"> <%= m.media_type %> <%= i + 1 %></span></button>
-      </form>
-    </li>
-    <% }) %>
-  </ul>
-</section>
+<% if (product && product.status !== 'archived') { %>
+<form method="post" action="/artisan/products/<%= product.id %>/status" class="inline-form" data-confirm="Archive “<%= product.name %>”? It will be hidden from the shop.">
+  <input type="hidden" name="status" value="archived">
+  <button class="linkbtn" style="color:var(--rust)">Archive this product</button> <span class="small muted">— it is hidden from the shop and stays in your old orders.</span>
+</form>
 <% } %>
 
 <script src="/js/product-form.js"></script>

@@ -629,3 +629,65 @@ html.hc .tile input:checked + .tile-body { background: #000; color: #FFF; }
   .seg { grid-template-columns: 1fr 1fr; }
   .gallery-main, .gallery-video { height: 360px; }
 }
+
+/* ---------- Phase 3: artisan portal (Final Design pp. 28–37) ---------- */
+.stats-3 { grid-template-columns: repeat(3, 1fr); }
+.action-cards { gap: 16px; }
+.action-card { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 1.5px solid var(--ink); text-decoration: none; color: var(--ink); background: transparent; }
+.action-card:hover { background: var(--sand-2); }
+.action-card strong { font-weight: 500; font-size: 15px; }
+.action-ic { width: 34px; height: 34px; border-radius: 50%; background: var(--olive); color: #1E1A10; display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 18px; }
+.fee-text { color: var(--rust); }
+.product-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.upload-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.upload-item { margin: 0; width: 130px; display: flex; flex-direction: column; gap: 6px; }
+.upload-item img, .upload-item video { width: 130px; height: 110px; object-fit: cover; background: var(--sand-2); }
+.upload-tile { width: 130px; height: 110px; border: 1.5px dashed var(--olive-dark); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; cursor: pointer; background: var(--paper); }
+.upload-tile:hover { background: var(--cream); }
+.upload-tile:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.price-line { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.price-line .lbl { flex: 1; min-width: 140px; }
+.price-line .op { font-size: 20px; padding-bottom: 12px; }
+.price-line .out { display: flex; align-items: center; background: var(--sand-2); }
+.buyer-chip { display: inline-flex; align-items: center; height: 46px; padding: 0 18px; border-radius: 23px; background: var(--ink); color: var(--cream); font-weight: 500; white-space: nowrap; }
+.ai-panel { background: var(--ink); color: var(--cream); padding: 24px; }
+.ai-panel .lbl, .ai-panel label { color: var(--cream); font-size: 13px; }
+.ai-panel .in { background: rgba(242, 236, 226, .1); border-color: rgba(242, 236, 226, .35); color: var(--cream); }
+.ai-panel .kv { border-color: rgba(242, 236, 226, .2); }
+.ai-panel .kv.total { border-top: 1px solid rgba(242, 236, 226, .35); padding-top: 10px; }
+.ai-ic { width: 36px; height: 36px; border-radius: 50%; background: var(--olive); color: #1E1A10; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ai-sub { color: #CFC3B2; margin-top: -6px; }
+.ai-sub:empty { display: none; }
+.ai-panel input[type=range] { width: 100%; accent-color: var(--olive); }
+.pv-empty { display: flex; align-items: center; justify-content: center; height: 260px; background: var(--sand-2); color: var(--muted); font-size: 13px; }
+.funding-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+.dark-box { background: var(--ink); color: var(--cream); padding: 24px; }
+.dark-box .kv { border-color: rgba(242, 236, 226, .2); }
+.dark-box .kv.total { border-top: 1px solid rgba(242, 236, 226, .35); padding-top: 10px; }
+.light-box { background: var(--paper); color: var(--ink); padding: 14px 16px; margin: 0; }
+.track .muted { font-size: 11.5px; }
+.lesson-hero { display: grid; grid-template-columns: 1fr 1fr; background: var(--ink); color: var(--cream); }
+.lesson-hero-img { position: relative; display: block; min-height: 240px; background: #1E1A10; }
+.lesson-hero-img img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.lesson-hero-text { padding: 28px 32px; justify-content: center; }
+.play-dot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 56px; height: 56px; border-radius: 50%; background: var(--cream); color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.lesson-tile-img { position: relative; display: block; height: 150px; background: var(--sand-2); }
+.lesson-tile-img img { width: 100%; height: 100%; object-fit: cover; }
+.lesson-tile-img .tag { position: absolute; left: 10px; top: 10px; }
+html.hc .action-card { border: 2px solid #000; }
+html.hc .ai-panel, html.hc .dark-box, html.hc .lesson-hero, html.hc .buyer-chip { background: #000; color: #FFF; border: 2px solid #FFF; }
+html.hc .ai-panel .in { background: #000; color: #FFF; border-color: #FFF; }
+html.hc .light-box, html.hc .upload-tile { background: #FFF; color: #000; border: 2px solid #000; }
+html.hc .fee-text { color: #000; }
+@media (max-width: 1100px) {
+  .product-form-grid, .funding-grid, .lesson-hero { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .stats-3 { grid-template-columns: 1fr; }
+  .price-line { flex-direction: column; align-items: stretch; }
+  .price-line .op { padding: 0; }
+}
+.data.tight th, .data.tight td { white-space: nowrap; }
+.data.tight .item-row span { white-space: normal; }
+fieldset.card > legend.step-legend, fieldset.paper > legend.step-legend { float: left; width: 100%; padding: 0; margin: 0; }
+fieldset > legend.step-legend + * { clear: both; }

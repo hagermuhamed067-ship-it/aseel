@@ -1,16 +1,26 @@
-<%# Funding request progress (UC-30): Submitted → Listed for funders → Funded → Disbursed → Repaying → Repaid; or Not funded. Expects `r`. %>
+<%# Funding request progress (UC-30; Final Design pp. 34, 36): Submitted → Listed for funders → Funded → Disbursed → Repaid; or Not funded.
+    While repaying, "Repaid" is the current step. Expects `r`; `forMaker` (optional) adds the maker's hints under the steps. %>
 <%
-  const FLOW = ['submitted', 'under_review', 'approved', 'disbursed', 'repaying', 'repaid'];
-  const pos = r.status === 'info_requested' ? 1 : FLOW.indexOf(r.status);
+  const FLOW = ['submitted', 'under_review', 'approved', 'disbursed', 'repaid'];
+  const pos = r.status === 'info_requested' ? 1 : r.status === 'repaying' ? 4 : FLOW.indexOf(r.status);
+  const maker = typeof forMaker !== 'undefined' && forMaker;
+  const hint = (s, i) => {
+    if (!maker) return '';
+    if (i === 0 && r.submitted_at) return date(r.submitted_at, { day: 'numeric', month: 'short' });
+    if (i === 1 && i === pos) return r.status === 'info_requested' ? 'Waiting for your answer' : 'Funders are reviewing';
+    if (i === 4 && i === pos && r.status === 'repaying') return r.installments_paid + ' of ' + r.repayment_months + ' installments paid';
+    return '';
+  };
 %>
 <% if (r.status === 'rejected') { %>
 <p><%- pill('rejected') %> <span class="small muted"><%= r.decided_at ? 'on ' + date(r.decided_at) : '' %></span></p>
 <% } else { %>
 <ol class="track" aria-label="Request progress">
-  <% FLOW.forEach((s, i) => { %>
+  <% FLOW.forEach((s, i) => { const h = hint(s, i); %>
   <li class="<%= i < pos ? 'done' : i === pos ? 'cur' : '' %>" <%- i === pos ? 'aria-current="step"' : '' %>>
-    <span class="dot" aria-hidden="true"><%- i < pos || (i === pos && s === 'repaid') ? icon('check', 12, 2.4) : '' %></span>
-    <span class="small"><%= i === 1 && r.status === 'info_requested' ? 'More information requested' : statusLabel(s) %></span>
+    <span class="dot" aria-hidden="true"><%- i < pos || (i === pos && (s === 'repaid' && r.status === 'repaid' || s === 'submitted')) ? icon('check', 12, 2.4) : '' %></span>
+    <span class="small"><%= i === 1 && r.status === 'info_requested' && !maker ? 'More information requested' : i === 4 && r.status === 'repaying' ? 'Repaying' : statusLabel(s) %></span>
+    <% if (h) { %><span class="small muted"><%= h %></span><% } %>
   </li>
   <% }) %>
 </ol>

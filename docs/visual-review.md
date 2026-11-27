@@ -25,11 +25,11 @@ The October wireframes (`aseel-all-screens.svg`, `aseel-preview.png`) are older 
 - [x] Order details (p. 26) and thank-you (p. 27): Payment / Delivery badges, parcel cards with inline rating, Summary box, dark "Pay with Fawry" banner, Cancel box.
 
 ## Phase 3 — Artisan portal (pp. 28–37)
-- [ ] Sidebar like the design (ARTISAN PORTAL; tools, name, maker type · city, Log out at the foot).
-- [ ] Dashboard: 3 stats + 3 action cards + latest orders with thumbnails and "Mark as shipped".
-- [ ] My products: table with Edit only. Add product: two columns, dark AI assistant panel with margin slider, "Preview in the shop", price line "price + fee = buyers pay", Save draft / Publish product at the top.
-- [ ] Orders: one list of cards (no tabs). Earnings: 3 stats + payouts table.
-- [ ] Micro-funding: current request card with amount at the right, request table, dark "If your request is funded" box. Incubator: featured lesson hero + topic chips + lesson cards.
+- [x] Sidebar like the design (ARTISAN PORTAL; tools, name, maker type · city, Log out at the foot).
+- [x] Dashboard: 3 stats + 3 action cards + latest orders with thumbnails and "Mark as shipped".
+- [x] My products: table with Edit only. Add product: two columns, dark AI assistant panel with margin slider, "Preview in the shop", price line "price + fee = buyers pay", Save draft / Publish product at the top.
+- [x] Orders: one list of cards (no tabs). Earnings: 3 stats + payouts table.
+- [x] Micro-funding: current request card with amount at the right, request table, dark "If your request is funded" box. Incubator: featured lesson hero + topic chips + lesson cards.
 
 ## Phase 4 — Funder portal (pp. 38–41) and Admin panel (pp. 42–47)
 - [ ] Funder: 4 stats, funding policy, open applications rows with maker-type chips, investments table on the dashboard; review page with dark Your return / Your decision boxes and three buttons; transfer box.

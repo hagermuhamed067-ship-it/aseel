@@ -311,7 +311,8 @@
   // Forms with data-confirm ask before an action that cannot be undone (cancel, decline, reject …).
   document.addEventListener('submit', function (e) {
     var form = e.target;
-    var msg = form.getAttribute && form.getAttribute('data-confirm');
+    var by = e.submitter;
+    var msg = (by && by.getAttribute('data-confirm')) || (form.getAttribute && form.getAttribute('data-confirm'));
     if (msg && !window.confirm(msg)) e.preventDefault();
   });
 

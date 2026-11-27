@@ -1,51 +1,49 @@
-<%# Maker orders — UC-25: only this maker's parcel of each order; mark preparing, then shipped with courier and tracking number. AD-4. %>
+<%# Maker orders (Final Design p. 31) — UC-25: only this maker's parcel of each order, with your price (you receive) + Aseel fee =
+    buyer paid (BR-01); start preparing, then mark as shipped with the courier and tracking number. AD-4. %>
 <div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">Orders</span><h1 class="hf" style="font-size:40px">Your parcels</h1></div>
+  <div class="stack gap-6"><span class="eyebrow">Orders</span><h1 class="hf" style="font-size:40px">Your orders</h1>
+    <p class="small muted">Only your own items are shown. Mark an order as shipped once you hand it to the courier.</p></div>
 </div>
-<p class="muted">You see only your own pieces of each order. Each maker ships a separate parcel with its own tracking number.</p>
 
-<nav class="row-wrap" aria-label="Filter orders">
-  <% tabs.forEach((t) => { const on = t.key === tab; %>
-  <a class="chip chip-link<%= on ? ' on' : '' %>" href="/artisan/orders?tab=<%= t.key %>" <%- on ? 'aria-current="page"' : '' %>><%= t.label %> (<%= t.n %>)</a>
-  <% }) %>
-</nav>
-
-<% if (!parcels.length) { %>
-<div class="note"><%= tab === 'to_ship' ? 'Nothing to ship right now.' : 'No parcels here.' %></div>
-<% } %>
+<% if (!parcels.length) { %><div class="note">No orders yet.</div><% } %>
 
 <div class="stack gap-18">
-  <% parcels.forEach((p) => { %>
+  <% parcels.forEach((p) => { const waiting = p.awaiting_payment && p.status === 'new'; %>
   <article class="card stack gap-14" id="p-<%= p.id %>" aria-labelledby="pt-<%= p.id %>">
     <div class="order-card-head">
       <div class="stack gap-6">
-        <h2 id="pt-<%= p.id %>" class="hf" style="font-size:20px">Order <%= p.order_number %></h2>
-        <span class="small muted">Placed <%= dateTime(p.placed_at) %> · <%= SHIPPING_LABEL[p.shipping_method] %> shipping · for <%= p.buyer_name %></span>
+        <h2 id="pt-<%= p.id %>" class="hf" style="font-size:20px">#<%= p.order_number %></h2>
+        <span class="small muted"><%= date(p.placed_at) %> · Buyer: <%= p.buyer_name %></span>
       </div>
-      <%- p.awaiting_payment && p.status === 'new' ? pill('pending_payment') : pill(p.status) %>
+      <%- waiting ? pill('pending_payment') : pill(p.status) %>
     </div>
 
     <div class="table-wrap">
       <table class="data">
-        <caption class="sr-only">Pieces in this parcel</caption>
-        <thead><tr><th scope="col">Piece</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Your price</th><th scope="col" class="num">Aseel fee</th><th scope="col" class="num">Buyer paid</th></tr></thead>
+        <caption class="sr-only">Your items in order <%= p.order_number %></caption>
+        <thead><tr><th scope="col">Your item</th><th scope="col">Qty</th><th scope="col">Your price (you receive)</th><th scope="col">+ Aseel fee</th><th scope="col">Buyer paid</th></tr></thead>
         <tbody>
           <% p.items.forEach((i) => { %>
-          <tr><th scope="row"><%= i.product_name %></th><td class="num"><%= i.quantity %></td><td class="num"><%= egp(i.line_maker_total) %></td><td class="num">+ <%= egp(i.line_service_fee) %></td><td class="num"><%= egp(i.line_buyer_total) %></td></tr>
+          <tr>
+            <th scope="row"><div class="item-row"><% if (i.image) { %><img src="<%= i.image %>" alt="" class="thumb-xs"><% } %><span><%= i.product_name %></span></div></th>
+            <td><%= i.quantity %></td>
+            <td><%= egp(i.line_maker_total) %></td>
+            <td class="fee-text">+ <%= egp(i.line_service_fee) %> (<%= percent(i.service_fee_rate) %>)</td>
+            <td><%= egp(i.line_buyer_total) %></td>
+          </tr>
           <% }) %>
         </tbody>
-        <tfoot><tr><th scope="row">Parcel total</th><td></td><td class="num"><strong style="font-weight:500"><%= egp(p.maker_total) %></strong></td><td class="num">+ <%= egp(p.service_fee_total) %></td><td class="num"><%= egp(p.buyer_total) %></td></tr></tfoot>
       </table>
     </div>
 
-    <% if (p.awaiting_payment && p.status === 'new') { %>
-    <p class="note small">The buyer has not paid yet. Do not prepare or ship this parcel until it shows “New” after payment.</p>
+    <% if (waiting) { %>
+    <p class="small muted">Waiting for the buyer's <%= p.payment_method === 'fawry' ? 'Fawry ' : p.payment_method === 'mobile_wallet' ? 'mobile wallet ' : p.payment_method === 'card' ? 'card ' : '' %>payment. Do not ship yet.</p>
     <% } else if (p.status !== 'cancelled') { %>
-    <address class="small" style="font-style:normal"><strong style="font-weight:500">Ship to:</strong> <%= p.ship_to.full_name %>, <%= p.ship_to.street %>, <%= p.ship_to.city %>, <%= p.ship_to.governorate %> · <%= p.ship_to.phone %></address>
+    <address class="small" style="font-style:normal">Ship to: <%= p.ship_to.full_name %>, <%= p.ship_to.street %>, <%= p.ship_to.city %>, <%= p.ship_to.governorate %> · <%= p.ship_to.phone %></address>
     <% } %>
 
     <% if (p.can_prepare) { %>
-    <form method="post" action="/artisan/orders/<%= p.id %>/preparing" class="inline-form"><button class="btn md line">Start preparing<span class="sr-only"> order <%= p.order_number %></span></button></form>
+    <form method="post" action="/artisan/orders/<%= p.id %>/preparing" class="inline-form"><button class="btn sm line">Start preparing<span class="sr-only"> order <%= p.order_number %></span></button></form>
     <% } %>
     <% if (p.can_ship) { %>
     <form method="post" action="/artisan/orders/<%= p.id %>/shipped" class="ship-form">
@@ -54,8 +52,7 @@
       <button class="btn md">Mark as shipped<span class="sr-only"> order <%= p.order_number %></span></button>
     </form>
     <% } %>
-    <% if (p.tracking_number) { %><p class="small">Shipped <%= date(p.shipped_at) %> with <strong style="font-weight:500"><%= p.courier %></strong> · tracking <strong style="font-weight:500"><%= p.tracking_number %></strong><%= p.delivered_at ? ' · delivered ' + date(p.delivered_at) : '' %></p><% } %>
-    <% if (p.payout) { %><p class="small muted">Payout: <%= egp(p.payout.net_amount) %><%= p.payout.installment_deduction ? ' after ' + egp(p.payout.installment_deduction) + ' for funding installments' : '' %> · <%= p.payout.paid_at ? 'paid ' + date(p.payout.paid_at) : 'waiting for the Sunday transfer' %></p><% } %>
+    <% if (p.tracking_number) { %><p class="small">Shipped with <%= p.courier %> · <%= p.tracking_number %></p><% } %>
   </article>
   <% }) %>
 </div>

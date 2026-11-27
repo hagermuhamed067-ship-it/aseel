@@ -1,23 +1,44 @@
-<%# Incubator & learning — UC-31: lessons on quality, pricing and marketing (videos and articles), filters and progress. %>
+<%# Business incubator (Final Design p. 37) — UC-31: the featured lesson with your progress, topic chips (quality, pricing, marketing),
+    lesson cards (videos and articles) and the open lesson with "Mark as done". %>
+<%
+  const meta = (l) => TOPIC_LABEL[l.topic] + (l.duration_minutes ? ' · ' + l.duration_minutes + ' min' + (l.lesson_type === 'article' ? ' read' : '') : '');
+  const pctOf = (l) => (l.progress ? l.progress.progress_pct : 0);
+  const keep = (extra) => { const q = [topic ? 'topic=' + topic : '', type ? 'type=' + type : '', extra || ''].filter(Boolean).join('&'); return '/artisan/learning' + (q ? '?' + q : ''); };
+%>
 <div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">Business incubator</span><h1 class="hf" style="font-size:40px">Learn and grow</h1></div>
+  <div class="stack gap-6"><span class="eyebrow">Business incubator</span><h1 class="hf" style="font-size:40px">Learn, improve, grow.</h1></div>
 </div>
 
-<section class="stats" aria-label="Your progress">
-  <div class="stat dark"><span class="l">Completed</span><span class="v"><%= summary.completed %> / <%= summary.total %></span>
-    <div class="bar light" role="progressbar" aria-valuenow="<%= summary.percent %>" aria-valuemin="0" aria-valuemax="100" aria-label="Lessons completed"><span style="width:<%= summary.percent %>%"></span></div></div>
-  <div class="stat"><span class="l">In progress</span><span class="v"><%= summary.started %></span></div>
-  <div class="stat"><span class="l">Not started</span><span class="v"><%= summary.total - summary.completed - summary.started %></span></div>
+<% if (featured) { const f = featured; const fp = pctOf(f); %>
+<section class="lesson-hero" aria-labelledby="feat-title">
+  <a class="lesson-hero-img" href="<%= keep('lesson=' + f.id) %>#lesson" tabindex="-1" aria-hidden="true">
+    <% if (f.cover_image_url) { %><img src="<%= f.cover_image_url %>" alt=""><% } %>
+    <% if (f.lesson_type === 'video') { %><span class="play-dot"><%- icon('play', 18) %></span><% } %>
+  </a>
+  <div class="stack gap-10 lesson-hero-text">
+    <span class="eyebrow eyebrow-light">Featured · <%= f.lesson_type === 'video' ? 'Video' : 'Article' %><%= f.duration_minutes ? ' · ' + f.duration_minutes + ' min' : '' %></span>
+    <h2 id="feat-title" class="hf" style="font-size:28px"><%= f.title %></h2>
+    <% if (f.summary) { %><p class="small"><%= f.summary %></p><% } %>
+    <div class="row" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px">
+      <span class="small">Your progress: <%= fp %>%</span>
+      <div class="row" style="gap:10px">
+        <a class="btn sm line-light" href="<%= keep('lesson=' + f.id) %>#lesson"><%= f.lesson_type === 'video' ? 'Watch' : 'Read' %><span class="sr-only"> <%= f.title %></span></a>
+        <% if (fp < 100) { %>
+        <form method="post" action="/artisan/learning/<%= f.id %>/progress" class="inline-form"><input type="hidden" name="progress" value="100"><button class="btn sm light">Mark as done<span class="sr-only"> <%= f.title %></span></button></form>
+        <% } else { %><%- pill('delivered', 'Done') %><% } %>
+      </div>
+    </div>
+  </div>
 </section>
+<% } %>
 
-<% if (selected) { const l = selected; const pct = l.progress ? l.progress.progress_pct : 0; %>
+<% if (selected) { const l = selected; const pct = pctOf(l); %>
 <article class="card stack gap-14" id="lesson" aria-labelledby="lesson-title" tabindex="-1">
   <div class="order-card-head">
-    <div class="stack gap-6"><span class="eyebrow"><%= TOPIC_LABEL[l.topic] %> · <%= l.lesson_type === 'video' ? 'Video' : 'Article' %><%= l.duration_minutes ? ' · ' + l.duration_minutes + ' min' : '' %></span>
-      <h2 id="lesson-title" class="hf" style="font-size:28px"><%= l.title %></h2></div>
-    <a href="/artisan/learning<%= topic || type ? '?' + [topic ? 'topic=' + topic : '', type ? 'type=' + type : ''].filter(Boolean).join('&') : '' %>" class="small">Close lesson</a>
+    <div class="stack gap-6"><span class="eyebrow"><%= meta(l) %> · <%= l.lesson_type === 'video' ? 'Video' : 'Article' %></span>
+      <h2 id="lesson-title" class="hf" style="font-size:26px"><%= l.title %></h2></div>
+    <a href="<%= keep() %>" class="small">Close lesson</a>
   </div>
-  <% if (l.summary) { %><p class="muted"><%= l.summary %></p><% } %>
   <% if (l.lesson_type === 'video' && l.video_url) { %>
   <video class="lesson-video" src="<%= l.video_url %>" controls preload="metadata" data-lesson="<%= l.id %>" aria-label="Lesson video: <%= l.title %>"></video>
   <% } %>
@@ -26,33 +47,29 @@
     <div class="bar" style="flex:1;min-width:200px" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100" aria-label="Your progress in this lesson"><span style="width:<%= pct %>%"></span></div>
     <span class="small"><%= pct %>%</span>
     <% if (pct < 100) { %>
-    <form method="post" action="/artisan/learning/<%= l.id %>/progress" class="inline-form"><input type="hidden" name="progress" value="100"><button class="btn md">Mark as completed</button></form>
+    <form method="post" action="/artisan/learning/<%= l.id %>/progress" class="inline-form"><input type="hidden" name="progress" value="100"><button class="btn md">Mark as done</button></form>
     <% } else { %><%- pill('delivered', 'Completed ' + date(l.progress.completed_at)) %><% } %>
   </div>
 </article>
 <% } %>
 
-<form method="get" action="/artisan/learning" class="row-wrap" aria-label="Filter lessons" style="align-items:flex-end">
-  <label class="lbl"><span class="lbl-text">Topic</span>
-    <select class="in" name="topic" style="min-width:180px"><option value="">All topics</option><% topics.forEach((t) => { %><option value="<%= t %>" <%= topic === t ? 'selected' : '' %>><%= TOPIC_LABEL[t] %></option><% }) %></select></label>
-  <label class="lbl"><span class="lbl-text">Type</span>
-    <select class="in" name="type" style="min-width:160px"><option value="">Videos and articles</option><% types.forEach((t) => { %><option value="<%= t %>" <%= type === t ? 'selected' : '' %>><%= t === 'video' ? 'Videos' : 'Articles' %></option><% }) %></select></label>
-  <button class="btn md">Show lessons</button>
-  <% if (topic || type) { %><a href="/artisan/learning" class="small" style="align-self:center">Clear filters</a><% } %>
-</form>
+<nav class="row-wrap" aria-label="Lesson topics">
+  <% [['', 'All']].concat(topics.map((t) => [t, TOPIC_LABEL[t]])).forEach(([v, t]) => { const on = topic === v; %>
+  <a class="chip chip-link<%= on ? ' on' : '' %>" href="/artisan/learning<%= v ? '?topic=' + v : '' %>" <%- on ? 'aria-current="page"' : '' %>><%= t %></a>
+  <% }) %>
+</nav>
 
-<% if (!lessons.length) { %><div class="note">No lessons match these filters.</div><% } %>
-<div class="g3">
-  <% lessons.forEach((l) => { const pct = l.progress ? l.progress.progress_pct : 0; %>
-  <article class="lesson-card" aria-labelledby="lc-<%= l.id %>">
-    <% if (l.cover_image_url) { %><img src="<%= l.cover_image_url %>" alt="" loading="lazy"><% } %>
-    <div class="stack gap-10" style="padding:18px">
-      <span class="eyebrow" style="font-size:11px"><%= TOPIC_LABEL[l.topic] %> · <%= l.lesson_type === 'video' ? 'Video' : 'Article' %><%= l.duration_minutes ? ' · ' + l.duration_minutes + ' min' : '' %><%= l.is_featured ? ' · Featured' : '' %></span>
-      <h3 id="lc-<%= l.id %>" class="hf" style="font-size:19px"><a href="/artisan/learning?lesson=<%= l.id %><%= topic ? '&topic=' + topic : '' %><%= type ? '&type=' + type : '' %>#lesson" style="text-decoration:none"><%= l.title %></a></h3>
-      <% if (l.summary) { %><p class="small muted"><%= l.summary %></p><% } %>
-      <div class="bar" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100" aria-label="Progress in <%= l.title %>"><span style="width:<%= pct %>%"></span></div>
-      <span class="small"><%= pct >= 100 ? 'Completed' : pct > 0 ? pct + '% done' : 'Not started' %></span>
-    </div>
+<% if (!lessons.length) { %><div class="note small">No other lessons on this topic yet.</div><% } %>
+<div class="g4">
+  <% lessons.forEach((l) => { const pct = pctOf(l); %>
+  <article class="lesson-tile stack gap-8" aria-labelledby="lc-<%= l.id %>">
+    <a href="<%= keep('lesson=' + l.id) %>#lesson" class="lesson-tile-img" tabindex="-1" aria-hidden="true">
+      <% if (l.cover_image_url) { %><img src="<%= l.cover_image_url %>" alt="" loading="lazy"><% } %>
+      <% if (l.lesson_type === 'video') { %><span class="tag">Video</span><% } %>
+    </a>
+    <span class="eyebrow" style="font-size:11px"><%= meta(l) %></span>
+    <h3 id="lc-<%= l.id %>" style="font-size:15px;font-weight:400"><a href="<%= keep('lesson=' + l.id) %>#lesson" style="text-decoration:none"><%= l.title %></a></h3>
+    <% if (pct > 0) { %><span class="small muted"><%= pct >= 100 ? 'Done' : pct + '% done' %></span><% } %>
   </article>
   <% }) %>
 </div>

@@ -4,7 +4,6 @@ const store = require('../data/store');
 const orders = require('../data/orders');
 const funding = require('../data/funding');
 const lessons = require('../data/lessons');
-const rules = require('../lib/order-rules');
 const { setFlash } = require('../middleware/locals');
 const { requirePortal } = require('../middleware/auth');
 const { uploader, handleUpload, publicUrl, kindOf } = require('../lib/uploads');
@@ -19,39 +18,25 @@ const monthStart = () => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 
 router.get('/artisan', async (req, res) => {
   const parcels = await orders.makerParcels(req.user.id);
   const start = monthStart();
-  const live = parcels.filter((p) => p.status !== 'cancelled' && p.order_status === 'paid');
-  const thisMonth = live.filter((p) => new Date(p.placed_at) >= start);
-  const payouts = await orders.listPayouts(req.user.id);
-  const payoutsThisMonth = payouts.filter((m) => new Date(m.delivered_at) >= start);
+  // Paid orders placed this month: what buyers paid (fee included) and the maker's full prices (BR-01).
+  const thisMonth = parcels.filter((p) => p.status !== 'cancelled' && p.order_status === 'paid' && new Date(p.placed_at) >= start);
   res.render('pages/artisan-dashboard', Object.assign({}, PORTAL, {
     title: 'Dashboard',
     stats: {
       sales_month: thisMonth.reduce((s, p) => s + p.buyer_total, 0),
+      orders_month: thisMonth.length,
       maker_month: thisMonth.reduce((s, p) => s + p.maker_total, 0),
-      pieces_month: thisMonth.reduce((s, p) => s + p.items.reduce((t, i) => t + i.quantity, 0), 0),
-      earnings_month: payoutsThisMonth.reduce((s, m) => s + m.net_amount, 0),
-      deducted_month: payoutsThisMonth.reduce((s, m) => s + m.installment_deduction, 0),
       to_ship: parcels.filter((p) => p.can_ship).length,
       awaiting_payment: parcels.filter((p) => p.awaiting_payment && p.status !== 'cancelled').length,
-      next_payout: payouts.filter((m) => !m.paid_at && m.eligible).reduce((s, m) => s + m.net_amount, 0),
     },
-    nextSunday: rules.nextSunday(),
-    latest: parcels.slice(0, 6),
-    products: await store.listMakerProducts(req.user.id),
+    latest: parcels.slice(0, 5),
     feeRate: feeRateFor(req.user.maker_type),
-    openFunding: await funding.openRequest(req.user.id),
-    learning: await lessons.makerProgressSummary(req.user.id),
   }));
 });
 
 // ---------- my products (UC-24) ----------
 router.get('/artisan/products', async (req, res) => {
-  const status = ['draft', 'published', 'archived'].includes(req.query.status) ? req.query.status : '';
-  const all = await store.listMakerProducts(req.user.id);
-  res.render('pages/my-products', Object.assign({}, PORTAL, {
-    title: 'My products', status, products: status ? all.filter((p) => p.status === status) : all,
-    counts: { all: all.length, draft: all.filter((p) => p.status === 'draft').length, published: all.filter((p) => p.status === 'published').length, archived: all.filter((p) => p.status === 'archived').length },
-  }));
+  res.render('pages/my-products', Object.assign({}, PORTAL, { title: 'My products', products: await store.listMakerProducts(req.user.id) }));
 });
 
 router.post('/artisan/products/:id/status', async (req, res) => {
@@ -65,7 +50,12 @@ router.post('/artisan/products/:id/status', async (req, res) => {
 });
 
 // ---------- add / edit product (UC-19 .. UC-23, AD-2, SD-2) ----------
-const productUpload = handleUpload(uploader('products', { photos: ['image'], videos: ['video'] }, { maxSizeMb: 40, maxFiles: 8 }));
+// Final Design p. 30: up to 6 photos and 2 videos (40 MB each) per product.
+const MEDIA_LIMITS = Object.freeze({ photos: 6, videos: 2, videoMb: 40 });
+// Starting position of the margin slider in the AI pricing assistant (the AD-2 example uses 25%).
+const DEFAULT_MARGIN = 25;
+const productUpload = handleUpload(uploader('products', { photos: ['image'], videos: ['video'] },
+  { maxSizeMb: MEDIA_LIMITS.videoMb, maxFiles: MEDIA_LIMITS.photos + MEDIA_LIMITS.videos, counts: { photos: MEDIA_LIMITS.photos, videos: MEDIA_LIMITS.videos } }));
 const str = (v) => (v === null || v === undefined ? '' : String(v));
 
 function productForm(p, profile) {
@@ -85,7 +75,7 @@ async function productView(req, res, { product, form, errors, status }) {
   const profile = await store.getMakerProfile(req.user.id);
   return res.status(status || 200).render('pages/add-product', Object.assign({}, PORTAL, {
     title: product ? 'Edit ' + product.name : 'Add product', product, form: form || productForm(product, profile), errors: errors || {},
-    categories: await store.listCategories(), feeRate: feeRateFor(profile.maker_type), profile,
+    categories: await store.listCategories(), feeRate: feeRateFor(profile.maker_type), profile, limits: MEDIA_LIMITS, defaultMargin: DEFAULT_MARGIN,
   }));
 }
 
@@ -125,9 +115,15 @@ async function saveProductHandler(req, res, next) {
   if (!(price > 0) || !Number.isInteger(price)) errors.maker_price = 'Enter your price in whole pounds, above 0.';
   if (form.weight_kg && !(Number(form.weight_kg) > 0)) errors.weight_kg = 'Enter the weight in kg, or leave it empty.';
   if (form.pricing_margin && !(Number(form.pricing_margin) >= 0 && Number(form.pricing_margin) < 100)) errors.pricing_margin = 'The margin is a percent from 0 to 99.';
-  if (form.ar_enabled && !/^(https:\/\/|\/)[^\s]+\.(glb|gltf)(\?[^\s]*)?$/i.test(form.ar_model_url)) errors.ar_model_url = 'AR needs a 3D model: add the link to a .glb or .gltf file.';
+  if (form.ar_enabled && !/^(https:\/\/|\/)[^\s]+\.(glb|gltf|usdz)(\?[^\s]*)?$/i.test(form.ar_model_url)) errors.ar_model_url = 'AR needs a 3D model: add the link to a .glb or .usdz file.';
   if (form.has_maker_story && form.story.length < 20) errors.story = 'Write your story (at least 20 characters) to show it with this piece.';
-  const hasImage = (existing ? existing.media : []).some((m) => m.media_type === 'image') || newMedia.some((m) => m.media_type === 'image');
+  const allMedia = (existing ? existing.media : []).concat(newMedia);
+  const hasImage = allMedia.some((m) => m.media_type === 'image');
+  if (allMedia.filter((m) => m.media_type === 'image').length > MEDIA_LIMITS.photos || allMedia.filter((m) => m.media_type === 'video').length > MEDIA_LIMITS.videos) {
+    errors.photos = 'A product can have up to ' + MEDIA_LIMITS.photos + ' photos and ' + MEDIA_LIMITS.videos + ' videos. Remove some files first.';
+  }
+  // The margin slider always sends a value; keep it only when the maker used the assistant.
+  if (![form.pricing_materials, form.pricing_hours, form.pricing_hour_rate, form.pricing_packaging].some((v) => v !== '')) form.pricing_margin = '';
   if (action === 'published' && !hasImage) errors.photos = 'Add at least one photo before publishing. You can also save it as a draft.';
   (req.uploadErrors || []).forEach((e) => { errors.photos = (errors.photos ? errors.photos + ' ' : '') + e; });
   if (Object.keys(errors).length) return productView(req, res, { product: existing, form, errors, status: 422 });
@@ -163,48 +159,44 @@ router.post('/artisan/pricing-assistant', (req, res) => {
 });
 
 // ---------- orders (UC-25, AD-4) ----------
-const ORDER_TABS = [['to_ship', 'To ship'], ['awaiting', 'Awaiting payment'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['all', 'All']];
+// Final Design p. 31: one list of the maker's parcels, newest first.
 router.get('/artisan/orders', async (req, res) => {
-  const tab = ORDER_TABS.some((t) => t[0] === req.query.tab) ? req.query.tab : 'to_ship';
-  const all = await orders.makerParcels(req.user.id);
-  const filters = {
-    to_ship: (p) => p.can_ship, awaiting: (p) => p.awaiting_payment && p.status !== 'cancelled', shipped: (p) => p.status === 'shipped',
-    delivered: (p) => p.status === 'delivered', all: () => true,
-  };
   res.render('pages/artisan-orders', Object.assign({}, PORTAL, {
-    title: 'Orders', tab, tabs: ORDER_TABS.map(([k, t]) => ({ key: k, label: t, n: all.filter(filters[k]).length })), parcels: all.filter(filters[tab]),
+    title: 'Orders', parcels: await orders.makerParcels(req.user.id),
   }));
 });
 
 router.post('/artisan/orders/:id/preparing', async (req, res) => {
   const ok = await orders.markPreparing(req.user.id, req.params.id);
   setFlash(req, ok ? 'success' : 'error', ok ? 'Marked as preparing. The buyer can see it.' : 'This parcel cannot be marked as preparing (it must be paid and new).');
-  res.redirect('/artisan/orders?tab=to_ship');
+  res.redirect('/artisan/orders#p-' + req.params.id);
 });
 
 router.post('/artisan/orders/:id/shipped', async (req, res) => {
   const courier = String(req.body.courier || '').trim();
   const tracking = String(req.body.tracking_number || '').trim();
-  if (courier.length < 2 || tracking.length < 4) { setFlash(req, 'error', 'Enter the courier and the tracking number to mark the parcel as shipped.'); return res.redirect('/artisan/orders?tab=to_ship#p-' + req.params.id); }
+  if (courier.length < 2 || tracking.length < 4) { setFlash(req, 'error', 'Enter the courier and the tracking number to mark the parcel as shipped.'); return res.redirect('/artisan/orders#p-' + req.params.id); }
   const ok = await orders.markShipped(req.user.id, req.params.id, courier, tracking);
   setFlash(req, ok ? 'success' : 'error', ok ? 'Marked as shipped with ' + courier + ' ' + tracking + '. The buyer can now track it.' : 'This parcel cannot be shipped yet.');
-  return res.redirect('/artisan/orders?tab=' + (ok ? 'shipped' : 'to_ship'));
+  return res.redirect('/artisan/orders#p-' + req.params.id);
 });
 
 // ---------- earnings & payouts (UC-26, BR-06, BR-19) ----------
 router.get('/artisan/earnings', async (req, res) => {
   const payouts = await orders.listPayouts(req.user.id);
-  const repaying = (await funding.makerRequests(req.user.id)).find((r) => r.status === 'repaying') || null;
   const parcels = await orders.makerParcels(req.user.id);
+  // Final Design pp. 32–33: paid out so far (net), installments collected, and what is still on the way
+  // (paid parcels not delivered yet + payouts waiting for a Sunday transfer).
+  const notDelivered = parcels.filter((p) => p.order_status === 'paid' && ['new', 'preparing', 'shipped'].includes(p.status));
+  const unpaid = payouts.filter((m) => !m.paid_at);
   res.render('pages/earnings', Object.assign({}, PORTAL, {
-    title: 'Earnings', payouts, repaying, nextSunday: rules.nextSunday(), delayDays: rules.PAYOUT_DELAY_DAYS,
+    title: 'Earnings', payouts,
     totals: {
-      gross: payouts.reduce((s, m) => s + m.gross_amount, 0),
-      deducted: payouts.reduce((s, m) => s + m.installment_deduction, 0),
       paid: payouts.filter((m) => m.paid_at).reduce((s, m) => s + m.net_amount, 0),
-      next: payouts.filter((m) => m.eligible).reduce((s, m) => s + m.net_amount, 0),
-      later: payouts.filter((m) => !m.paid_at && !m.eligible).reduce((s, m) => s + m.net_amount, 0),
-      in_transit: parcels.filter((p) => p.order_status === 'paid' && ['new', 'preparing', 'shipped'].includes(p.status)).reduce((s, p) => s + p.maker_total, 0),
+      deducted: payouts.reduce((s, m) => s + m.installment_deduction, 0),
+      on_the_way: notDelivered.reduce((s, p) => s + p.maker_total, 0) + unpaid.reduce((s, m) => s + m.net_amount, 0),
+      not_delivered: notDelivered.length,
+      due_next: unpaid.filter((m) => m.eligible).length,
     },
   }));
 });
@@ -215,11 +207,10 @@ const fundingUpload = handleUpload(uploader('funding', { voice_note: ['audio'], 
 async function fundingView(req, res, form, errors, status) {
   const all = await funding.makerRequests(req.user.id);
   return res.status(status || 200).render('pages/micro-funding', Object.assign({}, PORTAL, {
-    title: 'Micro-funding', open: all.find((r) => r.is_open) || null, history: all.filter((r) => !r.is_open),
-    form, errors, R: funding.rules, record: await funding.trackRecord(req.user.id),
+    title: 'Micro-funding', open: all.find((r) => r.is_open) || null, all, form, errors, R: funding.rules,
   }));
 }
-router.get('/artisan/funding', (req, res) => fundingView(req, res, { amount: '', repayment_months: '12', purpose: '', description: '', cost_breakdown: '', monthly_sales_now: '', monthly_sales_expected: '', expected_margin: '' }, {}));
+router.get('/artisan/funding', (req, res) => fundingView(req, res, { amount: '', repayment_months: '', purpose: '', description: '', cost_breakdown: '', monthly_sales_now: '', monthly_sales_expected: '', expected_margin: '' }, {}));
 
 router.post('/artisan/funding', fundingUpload, async (req, res) => {
   const form = {};
@@ -249,10 +240,13 @@ router.post('/artisan/funding/:id/reply', async (req, res) => {
 router.get('/artisan/learning', async (req, res) => {
   const topic = lessons.TOPICS.includes(req.query.topic) ? req.query.topic : '';
   const type = lessons.TYPES.includes(req.query.type) ? req.query.type : '';
-  const list = await lessons.lessonsForMaker(req.user.id, { topic, type });
-  const selected = req.query.lesson ? (await lessons.lessonsForMaker(req.user.id)).find((l) => l.id === req.query.lesson) || null : null;
+  const all = await lessons.lessonsForMaker(req.user.id);
+  // Final Design p. 37: the featured lesson on top, then the other lessons by topic.
+  const featured = all.find((l) => l.is_featured) || all[0] || null;
+  const list = (await lessons.lessonsForMaker(req.user.id, { topic, type })).filter((l) => !featured || l.id !== featured.id);
+  const selected = req.query.lesson ? all.find((l) => l.id === req.query.lesson) || null : null;
   res.render('pages/incubator', Object.assign({}, PORTAL, {
-    title: 'Incubator & learning', lessons: list, selected, topic, type, topics: lessons.TOPICS, types: lessons.TYPES, summary: await lessons.makerProgressSummary(req.user.id),
+    title: 'Incubator & learning', lessons: list, featured, selected, topic, type, topics: lessons.TOPICS,
   }));
 });
 

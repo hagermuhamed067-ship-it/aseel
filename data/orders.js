@@ -279,11 +279,13 @@ async function rateItem(order, orderItemId, buyerId, rating, comment) {
 
 // ---------- the maker's parcels (UC-18, UC-25, AD-4) ----------
 async function makerParcels(makerId) {
-  const vos = await sql.query(`select vo.*, o.order_number, o.status as order_status, o.placed_at, o.shipping_method, o.shipping_address as ship_to, u.full_name as buyer_name
+  const vos = await sql.query(`select vo.*, o.order_number, o.status as order_status, o.placed_at, o.shipping_method, o.shipping_address as ship_to, u.full_name as buyer_name,
+                                 (select p.method from payments p where p.order_id = o.id order by p.created_at desc limit 1) as payment_method
                                from vendor_orders vo join orders o on o.id = vo.order_id join users u on u.id = o.buyer_id
                                where vo.maker_id = $1 order by o.placed_at desc`, [makerId]);
   const ids = vos.map((v) => v.id);
-  const items = await sql.query('select * from order_items where vendor_order_id = any($1::uuid[]) order by product_name', [ids]);
+  const items = await sql.query(`select oi.*, (select m.url from product_media m where m.product_id = oi.product_id and m.media_type = 'image' order by m.sort_order limit 1) as image
+                                 from order_items oi where oi.vendor_order_id = any($1::uuid[]) order by oi.product_name`, [ids]);
   const payouts = await sql.query('select * from maker_payouts where vendor_order_id = any($1::uuid[])', [ids]);
   return vos.map((vo) => Object.assign(vo, {
     items: items.filter((i) => i.vendor_order_id === vo.id),

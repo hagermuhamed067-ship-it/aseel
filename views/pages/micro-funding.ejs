@@ -1,137 +1,114 @@
-<%# Micro-funding — UC-27 (request: EGP 2,000–50,000, 1–36 months, feasibility), UC-28 (repayment: amount × 1.10, installment rounded,
-    the last absorbs the difference), UC-29 (documents), UC-22 (voice), UC-30 (tracking), UC-57 (answer the funder). BR-05, BR-20, AD-5. %>
-<% const err = (k) => errors[k] ? 'aria-invalid="true" aria-describedby="err-' + k + '"' : ''; %>
+<%# Micro-funding (Final Design pp. 34–36) — UC-27 (request EGP 2,000–50,000, 1–36 months, mini feasibility study), UC-28 (repayment:
+    amount × 1.10, installment rounded, the last absorbs the difference), UC-29 (documents), UC-22 (describe by voice), UC-30 (tracking),
+    UC-57 (answer the funder). BR-05, BR-20 (one open request), AD-5. %>
+<%
+  const err = (k) => errors[k] ? 'aria-invalid="true" aria-describedby="err-' + k + '"' : '';
+  const returnPct = Math.round(R.RETURN_RATE * 100) + '%';
+  const range = 'EGP ' + R.MIN_AMOUNT.toLocaleString('en-US') + ' to EGP ' + R.MAX_AMOUNT.toLocaleString('en-US');
+%>
 <div class="portal-head">
   <div class="stack gap-6"><span class="eyebrow">Micro-funding</span><h1 class="hf" style="font-size:40px">Grow your workshop</h1></div>
 </div>
 
-<section class="note stack gap-6" aria-label="How it works">
-  <strong style="font-weight:500">How it works</strong>
-  <span>Ask for EGP <%= R.MIN_AMOUNT.toLocaleString('en-US') %>–<%= R.MAX_AMOUNT.toLocaleString('en-US') %> and repay it in <%= R.MIN_MONTHS %>–<%= R.MAX_MONTHS %> monthly installments with a fixed <%= Math.round(R.RETURN_RATE * 100) %>% return to one funder.
-    The Aseel team checks every request before funders see it. Installments start one month after the transfer and are collected from your payouts when parcels are delivered. You can have one open request at a time.</span>
-</section>
-
 <% if (open) { const r = open; %>
 <% if (errors.form) { %><div class="form-alert" role="alert"><strong><%= errors.form %></strong></div><% } %>
-<section class="card stack gap-14" aria-labelledby="open-title">
+<section class="card stack gap-18" aria-labelledby="open-title">
   <div class="order-card-head">
-    <div class="stack gap-6"><h2 id="open-title" class="hf" style="font-size:26px"><%= r.request_number %> · <%= r.purpose %></h2>
-      <span class="small muted">Sent <%= date(r.submitted_at) %> · <%= egp(r.amount) %> over <%= r.repayment_months %> months</span></div>
-    <%- pill(r.status) %>
+    <div class="stack gap-6"><h2 id="open-title" class="hf" style="font-size:24px">Current request #<%= r.request_number %></h2>
+      <span class="small muted">Submitted <%= date(r.submitted_at) %> · Purpose: <%= r.purpose %> · Repayment: <%= plural(r.repayment_months, 'month') %></span></div>
+    <span class="hf" style="font-size:26px"><%= egp(r.amount) %></span>
   </div>
-  <%- include('../partials/funding-steps', { r }) %>
+  <%- include('../partials/funding-steps', { r, forMaker: true }) %>
 
-  <% if (r.status === 'submitted') { %><p class="small">The Aseel team is checking your request. When it is suitable, it is listed for funders.</p><% } %>
-  <% if (r.status === 'under_review') { %><p class="small">Your request is listed for funders. One funder funds the full amount.</p><% } %>
-  <% if (r.status === 'approved') { %><p class="small"><strong style="font-weight:500"><%= r.funder_name %></strong> approved your request. The money will be transferred to you soon.</p><% } %>
+  <% if (r.status === 'approved') { %><p class="small"><strong style="font-weight:500"><%= r.funder_name %></strong> funded your request. The money will be transferred to you soon.</p><% } %>
 
   <% if (r.status === 'info_requested') { %>
   <div class="paper stack gap-10" id="question">
-    <strong style="font-weight:500">A funder asked for more information</strong>
-    <blockquote class="quote"><%= r.decision_note %></blockquote>
+    <p><strong style="font-weight:500">Message from the funder:</strong> <%= r.decision_note %></p>
+    <p class="small muted">The funder asked for more information. Answer below; your request goes back to the funders with your answer.</p>
     <form method="post" action="/artisan/funding/<%= r.id %>/reply" class="stack gap-10">
-      <div class="lbl">
-        <div class="row" style="justify-content:space-between;align-items:center"><label for="reply" class="lbl-text">Your answer</label>
-          <button type="button" class="btn sm line" data-dictate="reply" aria-pressed="false"><%- icon('mic', 16) %>Answer by voice</button></div>
-        <textarea class="in" id="reply" name="reply" required minlength="5" maxlength="2000"></textarea>
+      <label class="lbl"><span class="lbl-text">Your answer to the funder</span>
+        <textarea class="in" id="reply" name="reply" required minlength="5" maxlength="2000"></textarea></label>
+      <div class="row" style="gap:10px;flex-wrap:wrap">
+        <button class="btn md">Send answer</button>
+        <button type="button" class="btn md line" data-dictate="reply" aria-pressed="false"><%- icon('mic', 16) %>Answer by voice</button>
       </div>
-      <button class="btn md" style="align-self:flex-start">Send answer</button>
     </form>
   </div>
   <% } %>
-  <% if (r.maker_reply) { %><p class="small"><strong style="font-weight:500">Your last answer:</strong> <%= r.maker_reply %></p><% } %>
+  <% if (r.maker_reply && r.status !== 'info_requested') { %><p class="small"><strong style="font-weight:500">Your last answer:</strong> <%= r.maker_reply %></p><% } %>
 
-  <div class="g3">
-    <div class="stat"><span class="l">Amount</span><span class="v"><%= egp(r.amount) %></span></div>
-    <div class="stat"><span class="l">Total to repay (+<%= Math.round(R.RETURN_RATE * 100) %>%)</span><span class="v"><%= money2(r.total_repayable) %></span></div>
-    <div class="stat"><span class="l">Monthly installment</span><span class="v"><%= egp(r.installment_amount) %></span><span class="s">Last installment <%= money2(r.plan.last) %></span></div>
-  </div>
-  <% if (r.installments.length) { %>
-  <h3 class="hf" style="font-size:20px">Installments</h3>
-  <%- include('../partials/installments', { r }) %>
-  <% } %>
+  <p class="small">Total to repay <strong style="font-weight:500"><%= money2(r.total_repayable) %></strong> (+<%= returnPct %>) ·
+    <%= r.repayment_months > 1 ? egp(r.installment_amount) + ' a month, last installment ' + money2(r.plan.last) : 'one installment' %>, collected from your sales on Aseel.</p>
+  <% if (r.installments.length) { %><%- include('../partials/installments', { r }) %><% } %>
 </section>
+<p class="note small">You can have one funding request open at a time. You can send a new request once #<%= r.request_number %> is repaid or closed.</p>
+
 <% } else { %>
-<form method="post" action="/artisan/funding" enctype="multipart/form-data" class="stack gap-24" id="funding-form" novalidate
-      data-rate="<%= R.RETURN_RATE %>" data-min="<%= R.MIN_AMOUNT %>" data-max="<%= R.MAX_AMOUNT %>">
-  <% if (Object.keys(errors).length) { %><div class="form-alert" role="alert"><strong><%= errors.form || 'Please check the fields marked below.' %></strong></div><% } %>
-
-  <fieldset class="card stack gap-14">
-    <legend class="hf step-legend">Your request</legend>
+<div class="funding-grid">
+  <form method="post" action="/artisan/funding" enctype="multipart/form-data" class="card stack gap-14" id="funding-form" novalidate
+        data-rate="<%= R.RETURN_RATE %>" data-min="<%= R.MIN_AMOUNT %>" data-max="<%= R.MAX_AMOUNT %>" aria-labelledby="new-title">
+    <h2 id="new-title" class="hf" style="font-size:22px">New funding request</h2>
+    <% if (Object.keys(errors).length) { %><div class="form-alert" role="alert"><strong><%= errors.form || 'Please check the fields marked below.' %></strong></div><% } %>
     <div class="g2" style="gap:14px">
-      <label class="lbl"><span class="lbl-text">Amount (EGP <%= R.MIN_AMOUNT.toLocaleString('en-US') %>–<%= R.MAX_AMOUNT.toLocaleString('en-US') %>)</span>
-        <input class="in" type="number" name="amount" min="<%= R.MIN_AMOUNT %>" max="<%= R.MAX_AMOUNT %>" step="1" value="<%= form.amount %>" required <%- err('amount') %>>
+      <label class="lbl"><span class="lbl-text">Amount needed (EGP)</span>
+        <input class="in" type="number" name="amount" min="<%= R.MIN_AMOUNT %>" max="<%= R.MAX_AMOUNT %>" step="1" value="<%= form.amount %>" placeholder="e.g. 8,000" required <%- err('amount') %>>
         <% if (errors.amount) { %><span class="field-error" id="err-amount"><%= errors.amount %></span><% } %></label>
+      <label class="lbl"><span class="lbl-text">Purpose</span>
+        <input class="in" name="purpose" value="<%= form.purpose %>" maxlength="140" placeholder="e.g. Raw materials" required <%- err('purpose') %>>
+        <% if (errors.purpose) { %><span class="field-error" id="err-purpose"><%= errors.purpose %></span><% } %></label>
+    </div>
+    <label class="lbl"><span class="lbl-text">Describe your project</span>
+      <textarea class="in" id="f-description" name="description" maxlength="3000" placeholder="What will you buy, and how will it grow your sales?" required <%- err('description') %>><%= form.description %></textarea>
+      <% if (errors.description) { %><span class="field-error" id="err-description"><%= errors.description %></span><% } %></label>
+    <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap">
+      <button type="button" class="btn sm olive" data-dictate="f-description" aria-pressed="false" aria-describedby="voice-hint"><%- icon('mic', 16) %>Describe it by voice</button>
+      <span class="small muted" id="voice-hint">Prefer speaking? Record your description and we will write it out for you.</span>
+    </div>
+    <div class="g2" style="gap:14px">
       <label class="lbl"><span class="lbl-text">Repayment period (months)</span>
-        <select class="in" name="repayment_months" required <%- err('repayment_months') %>>
-          <% for (let m = R.MIN_MONTHS; m <= R.MAX_MONTHS; m++) { %><option value="<%= m %>" <%= String(m) === form.repayment_months ? 'selected' : '' %>><%= m %> month<%= m > 1 ? 's' : '' %></option><% } %>
-        </select>
+        <input class="in" type="number" name="repayment_months" min="<%= R.MIN_MONTHS %>" max="<%= R.MAX_MONTHS %>" step="1" value="<%= form.repayment_months %>" placeholder="e.g. 8" required <%- err('repayment_months') %>>
         <% if (errors.repayment_months) { %><span class="field-error" id="err-repayment_months"><%= errors.repayment_months %></span><% } %></label>
+      <label class="lbl"><span class="lbl-text">Cost breakdown</span>
+        <input class="in" name="cost_breakdown" value="<%= form.cost_breakdown %>" maxlength="2000" placeholder="e.g. Clay EGP 5,000 · Glaze EGP 3,000" required <%- err('cost_breakdown') %>>
+        <% if (errors.cost_breakdown) { %><span class="field-error" id="err-cost_breakdown"><%= errors.cost_breakdown %></span><% } %></label>
     </div>
-    <div class="note breakdown" id="plan" aria-live="polite">
-      <strong style="font-weight:500">Your repayment plan</strong>
-      <div class="kv"><span>Amount</span><span id="pl-amount">—</span></div>
-      <div class="kv"><span>Fixed return to the funder (<%= Math.round(R.RETURN_RATE * 100) %>%)</span><span id="pl-profit">—</span></div>
-      <div class="kv total"><span>Total to repay</span><span id="pl-total">—</span></div>
-      <div class="kv"><span>Monthly installment (rounded to the pound)</span><span id="pl-inst">—</span></div>
-      <div class="kv small"><span>Last installment (absorbs the rounding difference)</span><span id="pl-last">—</span></div>
-    </div>
-    <label class="lbl"><span class="lbl-text">What is the money for?</span>
-      <input class="in" name="purpose" value="<%= form.purpose %>" maxlength="140" placeholder="e.g. A small electric kiln" required <%- err('purpose') %>>
-      <% if (errors.purpose) { %><span class="field-error" id="err-purpose"><%= errors.purpose %></span><% } %></label>
-    <div class="lbl">
-      <div class="row" style="justify-content:space-between;align-items:center"><label for="f-description" class="lbl-text">Describe your plan</label>
-        <button type="button" class="btn sm line" data-dictate="f-description" aria-pressed="false"><%- icon('mic', 16) %>Describe by voice</button></div>
-      <textarea class="in" id="f-description" name="description" maxlength="3000" required <%- err('description') %>><%= form.description %></textarea>
-      <% if (errors.description) { %><span class="field-error" id="err-description"><%= errors.description %></span><% } %>
-    </div>
-    <div class="stack gap-10">
-      <span class="lbl-text small">Voice description for funders (optional)</span>
-      <div class="row" style="flex-wrap:wrap;align-items:center">
-        <button type="button" class="btn sm line" id="rec-btn" aria-pressed="false"><%- icon('mic', 16) %>Record</button>
-        <span class="small muted" id="rec-status" aria-live="polite">Record up to 3 minutes, or upload an audio file.</span>
-      </div>
-      <audio id="rec-audio" controls hidden></audio>
-      <input class="in" type="file" name="voice_note" id="voice-file" accept="audio/*" aria-label="Upload a voice description">
-    </div>
-  </fieldset>
-
-  <fieldset class="card stack gap-14">
-    <legend class="hf step-legend">Mini feasibility study</legend>
-    <label class="lbl"><span class="lbl-text">Cost breakdown</span>
-      <textarea class="in" name="cost_breakdown" maxlength="2000" placeholder="What you will buy and what each item costs" required <%- err('cost_breakdown') %>><%= form.cost_breakdown %></textarea>
-      <% if (errors.cost_breakdown) { %><span class="field-error" id="err-cost_breakdown"><%= errors.cost_breakdown %></span><% } %></label>
     <div class="g3" style="gap:14px">
-      <label class="lbl"><span class="lbl-text">Monthly sales today (EGP)</span><input class="in" type="number" min="0" step="1" name="monthly_sales_now" value="<%= form.monthly_sales_now %>" required <%- err('monthly_sales_now') %>>
+      <label class="lbl"><span class="lbl-text">Monthly sales now, all channels (EGP)</span><input class="in" type="number" min="0" step="1" name="monthly_sales_now" value="<%= form.monthly_sales_now %>" required <%- err('monthly_sales_now') %>>
         <% if (errors.monthly_sales_now) { %><span class="field-error" id="err-monthly_sales_now"><%= errors.monthly_sales_now %></span><% } %></label>
       <label class="lbl"><span class="lbl-text">Expected monthly sales (EGP)</span><input class="in" type="number" min="0" step="1" name="monthly_sales_expected" value="<%= form.monthly_sales_expected %>" required <%- err('monthly_sales_expected') %>>
         <% if (errors.monthly_sales_expected) { %><span class="field-error" id="err-monthly_sales_expected"><%= errors.monthly_sales_expected %></span><% } %></label>
       <label class="lbl"><span class="lbl-text">Expected profit margin (%)</span><input class="in" type="number" min="1" max="99" step="1" name="expected_margin" value="<%= form.expected_margin %>" required <%- err('expected_margin') %>>
         <% if (errors.expected_margin) { %><span class="field-error" id="err-expected_margin"><%= errors.expected_margin %></span><% } %></label>
     </div>
-    <p class="small muted" id="afford" aria-live="polite"></p>
-    <label class="lbl"><span class="lbl-text">Supporting documents (optional — quotations, photos; PDF, JPG, PNG)</span>
-      <input class="in" type="file" name="documents" accept="application/pdf,image/jpeg,image/png" multiple></label>
+    <label class="lbl"><span class="lbl-text">Supporting documents (optional) — PDF, JPG or PNG, up to 5</span>
+      <input class="in" type="file" name="documents" accept="application/pdf,image/jpeg,image/png" multiple aria-describedby="docs-hint"></label>
+    <span class="small muted" id="docs-hint">For example a price quote, photos of your workshop or a sales record.</span>
     <% if (errors.files) { %><span class="field-error"><%= errors.files %></span><% } %>
-  </fieldset>
+    <button class="btn md" style="align-self:flex-start">Submit request</button>
+  </form>
 
-  <div class="stack gap-10" style="align-items:flex-end">
-    <button class="btn">Send request to Aseel</button>
-    <span class="small muted">Your track record: <%= plural(record.parcels_delivered, 'delivered parcel') %><%= record.rating.n ? ' · rating ' + record.rating.avg.toFixed(1) + ' / 5' : '' %> — funders see it with your request.</span>
-  </div>
-</form>
+  <aside class="dark-box stack gap-12" aria-labelledby="funded-title" aria-live="polite">
+    <h2 id="funded-title" class="eyebrow eyebrow-light">If your request is funded</h2>
+    <span class="small">Amounts from <%= range %></span>
+    <div class="kv"><span>You receive</span><span id="pl-amount">—</span></div>
+    <div class="kv"><span>Funder's return (<%= returnPct %>)</span><span id="pl-profit">—</span></div>
+    <div class="kv total"><span>Total to repay</span><span id="pl-total">—</span></div>
+    <p class="light-box small" id="pl-example">Your installments are collected from your sales on Aseel. There are no other funding fees.</p>
+  </aside>
+</div>
 <% } %>
 
-<% if (history.length) { %>
-<section class="card stack gap-14" aria-labelledby="hist-title">
-  <h2 id="hist-title" class="hf" style="font-size:22px">Earlier requests</h2>
+<% if (all.length) { %>
+<section class="stack gap-14" aria-labelledby="hist-title">
+  <h2 id="hist-title" class="hf" style="font-size:22px">All requests</h2>
   <div class="table-wrap">
-    <table class="data">
-      <caption class="sr-only">Earlier funding requests</caption>
-      <thead><tr><th scope="col">Request</th><th scope="col">Purpose</th><th scope="col" class="num">Amount</th><th scope="col">Status</th><th scope="col">Note</th></tr></thead>
+    <table class="data tight">
+      <caption class="sr-only">All your funding requests</caption>
+      <thead><tr><th scope="col">Request</th><th scope="col">Purpose</th><th scope="col">Amount</th><th scope="col">Months</th><th scope="col">To repay</th><th scope="col">Status</th></tr></thead>
       <tbody>
-        <% history.forEach((r) => { %>
-        <tr><th scope="row"><%= r.request_number %><br><span class="small muted"><%= date(r.submitted_at) %></span></th><td><%= r.purpose %></td><td class="num"><%= egp(r.amount) %></td><td><%- pill(r.status) %></td><td class="small"><%= r.decision_note || '—' %></td></tr>
+        <% all.forEach((r) => { %>
+        <tr><th scope="row">#<%= r.request_number %></th><td><%= r.purpose %></td><td><%= egp(r.amount) %></td><td><%= r.repayment_months %></td><td><%= money2(r.total_repayable) %></td><td><%- pill(r.status) %></td></tr>
         <% }) %>
       </tbody>
     </table>
