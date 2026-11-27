@@ -94,12 +94,13 @@ async function answerQuestion(makerId, requestId, reply) {
 
 // ---------- funder (BR-21: only requests the Aseel team listed) ----------
 const listedRequests = (makerType) => (makerType ? list("where r.status = 'under_review' and mp.maker_type = $1", [makerType]) : list("where r.status = 'under_review'"));
-const funderInvestments = (funderId) => list('where r.funder_id = $1', [funderId], 'r.decided_at desc nulls last');
+const funderInvestments = (funderId) => list("where r.funder_id = $1 and r.status <> 'rejected'", [funderId], 'r.decided_at desc nulls last');
 
 async function funderTotals(funderId) {
   const all = await funderInvestments(funderId);
   const inv = all.filter((r) => ['disbursed', 'repaying', 'repaid', 'defaulted'].includes(r.status));
   return {
+    makers: new Set(all.map((r) => r.maker_id)).size,
     funded_total: inv.reduce((s, r) => s + r.amount, 0),
     returned_total: R.round2(inv.reduce((s, r) => s + r.repaid_so_far, 0)),
     expected_total: R.round2(inv.reduce((s, r) => s + r.total_repayable, 0)),

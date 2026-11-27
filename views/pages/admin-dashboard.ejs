@@ -1,58 +1,77 @@
-<%# Admin overview — UC-39: products listed, total sales, active users, service fees earned, sales by category, items needing attention. %>
-<% const maxSales = Math.max(1, ...o.by_category.map((c) => c.sales)); %>
-<div class="portal-head">
+<%# Admin overview (Final Design p. 42) — UC-39: products listed, total sales and service fees earned in the chosen month, active users,
+    what needs the team's attention, sales by category, the fee and return rates (BR-01, BR-02, BR-05) and recent orders. %>
+<%
+  const monthName = (m) => date(m + '-01', { month: 'long', year: 'numeric' });
+  const maxSales = Math.max(1, ...p.by_category.map((c) => c.sales));
+  const attention = [
+    [o.attention.pending_users, 'New maker and funder accounts to approve', '/admin/users?status=pending'],
+    [o.attention.unverified_users, 'Accounts waiting for verification', '/admin/users'],
+    [o.attention.funding_to_check, "Funding requests waiting for Aseel's check", '/admin/funding'],
+    [o.attention.funding_listed, 'Funding requests listed for funders', '/admin/funding'],
+    [o.attention.fawry_to_confirm, 'Fawry payments to confirm', '/admin/orders'],
+    [o.attention.draft_lessons, 'Incubator lessons in draft', '/admin/content#lessons'],
+    [o.attention.new_messages, 'New Contact Us messages', '/admin/content#messages'],
+  ];
+%>
+<div class="portal-head" style="align-items:center">
   <div class="stack gap-6"><span class="eyebrow">Admin panel</span><h1 class="hf" style="font-size:40px">Platform overview</h1></div>
+  <form method="get" action="/admin" class="row" style="gap:10px;align-items:center">
+    <label for="period" class="small">Period</label>
+    <select class="in pill-select" id="period" name="period" data-change-submit>
+      <% months.forEach((m) => { %><option value="<%= m %>" <%= m === period ? 'selected' : '' %>><%= monthName(m) %></option><% }) %>
+    </select>
+    <noscript><button class="btn sm">Show</button></noscript>
+  </form>
 </div>
 
 <section class="stats" aria-label="Key figures">
-  <div class="stat"><span class="l">Products listed</span><span class="v"><%= o.products_listed %></span><span class="s"><%= o.products_draft %> drafts</span></div>
-  <div class="stat"><span class="l">Total sales</span><span class="v"><%= egp(o.total_sales) %></span><span class="s"><%= plural(o.paid_orders, 'paid order') %> · <%= egp(o.sales_this_month) %> this month</span></div>
-  <div class="stat dark"><span class="l">Service fees earned</span><span class="v"><%= egp(o.fees_earned) %></span><span class="s">After <%= egp(o.discounts) %> promo discounts</span></div>
-  <div class="stat"><span class="l">Active users</span><span class="v"><%= o.active_users %></span><span class="s"><%= o.users_by_role.map((r) => r.n + ' ' + r.role + (r.n === 1 ? '' : 's')).join(' · ') %></span></div>
+  <div class="stat"><span class="l">Products listed</span><span class="v"><%= o.products_listed %></span><span class="s"><%= o.products_by_category.map((c) => c.name.replace('Handmade ', '') + ' ' + c.n).join(' · ') %></span></div>
+  <div class="stat"><span class="l">Total sales</span><span class="v"><%= egp(p.total_sales) %></span><span class="s">Items incl. fees, after promo discounts</span></div>
+  <div class="stat"><span class="l">Active users</span><span class="v"><%= o.active_users %></span></div>
+  <div class="stat dark"><span class="l">Service fees earned</span><span class="v"><%= egp(p.fees_earned) %></span><span class="s"><%= percent(feeRates.artisan) %> / <%= percent(feeRates.person_of_determination) %> added on top of maker prices</span></div>
 </section>
 
-<div class="g2">
+<div class="g2" style="align-items:start">
+  <section class="card stack gap-10" aria-labelledby="att-title">
+    <h2 id="att-title" class="hf" style="font-size:20px">Needs your attention</h2>
+    <ul class="plain-list attention">
+      <% attention.forEach(([n, t, h]) => { %>
+      <li><a href="<%= h %>" class="attention-row"><span><%= t %></span><span class="count-dot<%= n ? ' hot' : '' %>"><%= n %></span></a></li>
+      <% }) %>
+    </ul>
+  </section>
+
   <section class="card stack gap-14" aria-labelledby="cat-title">
-    <h2 id="cat-title" class="hf" style="font-size:22px">Sales by category</h2>
+    <div class="stack gap-6"><h2 id="cat-title" class="hf" style="font-size:20px">Sales by category</h2>
+      <span class="small muted">Items incl. fees, before promo discounts<%= p.discounts ? ' (' + egp(p.discounts) + ' this month)' : '' %></span></div>
     <ul class="plain-list stack gap-14">
-      <% o.by_category.forEach((c) => { %>
+      <% p.by_category.forEach((c) => { %>
       <li class="stack gap-6">
-        <div class="kv"><span><%= c.name %></span><span><%= egp(c.sales) %> <span class="small muted">· fees <%= egp(c.fees) %> · <%= plural(c.pieces, 'piece') %></span></span></div>
+        <div class="kv" style="border:0;padding:0"><span><%= c.name %></span><span><%= egp(c.sales) %></span></div>
         <div class="bar" aria-hidden="true"><span style="width:<%= Math.round(c.sales / maxSales * 100) %>%"></span></div>
       </li>
       <% }) %>
     </ul>
-    <p class="small muted">Paid orders only. Shipping fees are passed to the couriers and are not revenue.</p>
-  </section>
-
-  <section class="card stack gap-10" aria-labelledby="att-title">
-    <h2 id="att-title" class="hf" style="font-size:22px">Needs attention</h2>
-    <ul class="plain-list attention">
-      <% [
-        [o.attention.pending_users, 'accounts waiting for approval', '/admin/users?status=pending'],
-        [o.attention.fawry_to_confirm, 'Fawry payments to confirm', '/admin/orders?tab=fawry'],
-        [o.attention.parcels_to_deliver, 'shipped parcels to mark delivered', '/admin/orders?tab=deliveries'],
-        [o.attention.payouts_due, 'payouts due on Sunday', '/admin/orders?tab=payouts'],
-        [o.attention.funding_to_check, 'funding requests to check', '/admin/funding'],
-        [o.attention.late_installments, 'late funding installments', '/admin/funding?status=repaying'],
-        [o.attention.new_messages, 'new Contact Us messages', '/admin/content?tab=messages'],
-        [o.attention.draft_lessons, 'draft incubator lessons', '/admin/content?tab=lessons'],
-      ].forEach(([n, t, h]) => { %>
-      <li><a href="<%= h %>" class="attention-row<%= n ? ' hot' : '' %>"><span class="hf attention-n"><%= n %></span><span><%= t %></span></a></li>
-      <% }) %>
-    </ul>
   </section>
 </div>
 
-<section class="card stack gap-14" aria-labelledby="recent-title">
-  <div class="section-head"><h2 id="recent-title" class="hf" style="font-size:22px">Recent orders</h2><a href="/admin/orders?tab=orders" class="section-link">All orders →</a></div>
+<section class="policy-box rate-tiles" aria-label="Fee and return rates">
+  <div class="stack gap-6"><span class="eyebrow" style="font-size:11px">Service fee · artisans and families</span><span class="hf" style="font-size:28px"><%= percent(feeRates.artisan) %></span><span class="small muted">Added on top of the maker's price</span></div>
+  <div class="stack gap-6"><span class="eyebrow" style="font-size:11px">Service fee · people of determination</span><span class="hf" style="font-size:28px"><%= percent(feeRates.person_of_determination) %></span><span class="small muted">Reduced rate to support inclusion</span></div>
+  <div class="stack gap-6"><span class="eyebrow" style="font-size:11px">Funder return</span><span class="hf" style="font-size:28px"><%= percent(R.RETURN_RATE) %></span><span class="small muted">Fixed, on the amount funded</span></div>
+</section>
+
+<section class="stack gap-14" aria-labelledby="recent-title">
+  <div class="section-head"><h2 id="recent-title" class="hf" style="font-size:22px">Recent orders</h2><a href="/admin/orders?view=all" class="section-link">All orders →</a></div>
   <div class="table-wrap">
-    <table class="data">
+    <table class="data tight">
       <caption class="sr-only">Recent orders</caption>
-      <thead><tr><th scope="col">Order</th><th scope="col">Buyer</th><th scope="col">Parcels</th><th scope="col" class="num">Total</th><th scope="col" class="num">Aseel fee</th><th scope="col">Payment</th><th scope="col">Status</th></tr></thead>
+      <thead><tr><th scope="col">Order</th><th scope="col">Buyer</th><th scope="col">Maker</th><th scope="col">Items total</th><th scope="col">Aseel fee</th><th scope="col">Status</th></tr></thead>
       <tbody>
         <% o.recent_orders.forEach((r) => { %>
-        <tr><th scope="row"><%= r.order_number %><br><span class="small muted"><%= date(r.placed_at) %></span></th><td><%= r.buyer_name %></td><td><%= r.parcels.length %></td><td class="num"><%= egp(r.grand_total) %></td><td class="num"><%= egp(r.fees_total - r.discount_amount) %></td><td><%= PAYMENT_LABEL[r.payment.method] %> <%- pill(r.payment.status) %></td><td><%- pill(r.shown_status) %></td></tr>
+        <tr><th scope="row"><a href="/admin/orders?view=all#o-<%= r.order_number %>">#<%= r.order_number %></a></th><td><%= r.buyer_name %></td>
+          <td><%= r.parcels.length === 1 ? r.parcels[0].maker_name : r.parcels.length + ' makers' %></td>
+          <td><%= egp(r.items_total) %></td><td><%= egp(r.fees_total - r.discount_amount) %></td><td><%- pill(r.shown_status) %></td></tr>
         <% }) %>
       </tbody>
     </table>

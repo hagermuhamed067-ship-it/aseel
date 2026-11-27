@@ -7,6 +7,42 @@ const funding = require('./funding');
 
 const { isUuid } = store;
 
+// The months that have orders, newest first, as 'YYYY-MM' (the admin's period picker).
+async function orderMonths() {
+  const rows = await sql.query("select distinct to_char(date_trunc('month', placed_at), 'YYYY-MM') as m from orders order by m desc");
+  const now = new Date();
+  const current = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  return [current].concat(rows.map((r) => r.m).filter((m) => m !== current));
+}
+
+// One month of sales (Final Design p. 42): paid orders placed in that month. Total sales = items incl. fees after promo
+// discounts; service fees are net of the discounts (BR-11); shipping is not revenue (BR-04).
+async function periodFigures(month) {
+  const t = await sql.one(`with o as (select * from orders where status = 'paid' and to_char(placed_at, 'YYYY-MM') = $1)
+    select (select coalesce(sum(v.buyer_total), 0) from vendor_orders v join o on o.id = v.order_id where v.status <> 'cancelled') as items_total,
+           (select coalesce(sum(v.maker_total), 0) from vendor_orders v join o on o.id = v.order_id where v.status <> 'cancelled') as makers_total,
+           (select coalesce(sum(v.service_fee_total), 0) from vendor_orders v join o on o.id = v.order_id where v.status <> 'cancelled') as fees_gross,
+           (select coalesce(sum(discount_amount), 0) from o) as discounts,
+           (select count(*) from o) as orders`, [month]);
+  const byCategory = await sql.query(`select c.name, coalesce(sum(oi.line_buyer_total), 0) as sales
+      from categories c left join products p on p.category_id = c.id
+      left join order_items oi on oi.product_id = p.id
+        and exists (select 1 from vendor_orders v join orders o on o.id = v.order_id
+                    where v.id = oi.vendor_order_id and o.status = 'paid' and v.status <> 'cancelled' and to_char(o.placed_at, 'YYYY-MM') = $1)
+      group by c.id, c.name order by sales desc, c.name`, [month]);
+  return {
+    month, items_total: t.items_total, makers_total: t.makers_total, discounts: t.discounts, orders: t.orders,
+    total_sales: t.items_total - t.discounts, fees_earned: t.fees_gross - t.discounts, by_category: byCategory,
+  };
+}
+
+// Service fees by month (Final Design p. 47), newest first.
+async function monthlyRevenue() {
+  const out = [];
+  for (const m of await orderMonths()) out.push(await periodFigures(m));
+  return out;
+}
+
 // Sales and service fees count paid orders only; shipping is not revenue (BR-04); discounts are paid from the fee (BR-11).
 async function overview() {
   const t = await sql.one(`select
@@ -21,6 +57,8 @@ async function overview() {
       (select count(*) from users where status = 'pending') as pending_users,
       (select count(*) from vendor_orders where status = 'shipped') as parcels_to_deliver,
       (select count(*) from funding_requests where status = 'submitted') as funding_to_check,
+      (select count(*) from funding_requests where status = 'under_review') as funding_listed,
+      (select count(*) from users where status = 'active' and not is_verified and role in ('maker', 'funder')) as unverified_users,
       (select count(*) from funding_installments where status = 'late') as late_installments,
       (select count(*) from contact_messages where status = 'new') as new_messages,
       (select count(*) from incubator_lessons where status = 'draft') as draft_lessons`);
@@ -34,15 +72,18 @@ async function overview() {
       group by c.id, c.name, c.sort_order order by c.sort_order`);
   const fawry = await orders.pendingFawryPayments();
   const payouts = await orders.listPayouts();
-  const recent = await sql.query('select * from orders order by placed_at desc limit 6');
+  const productsByCategory = await sql.query(`select c.name, count(p.id) as n from categories c left join products p on p.category_id = c.id and p.status = 'published'
+                                              group by c.id, c.name, c.sort_order order by c.sort_order`);
+  const recent = await sql.query('select * from orders order by placed_at desc limit 8');
   const recentOrders = [];
   for (const o of recent) recentOrders.push(await orders.orderView(o));
   return {
     products_listed: t.products_listed, products_draft: t.products_draft, total_sales: t.total_sales, sales_this_month: t.sales_this_month,
     fees_earned: t.fees_gross - t.discounts, discounts: t.discounts, paid_orders: t.paid_orders, active_users: t.active_users,
-    users_by_role: usersByRole, by_category: byCategory,
+    users_by_role: usersByRole, by_category: byCategory, products_by_category: productsByCategory,
     attention: {
-      pending_users: t.pending_users, fawry_to_confirm: fawry.filter((p) => !p.expired).length, parcels_to_deliver: t.parcels_to_deliver,
+      pending_users: t.pending_users, unverified_users: t.unverified_users, funding_listed: t.funding_listed,
+      fawry_to_confirm: fawry.filter((p) => !p.expired).length, parcels_to_deliver: t.parcels_to_deliver,
       payouts_due: payouts.filter((p) => p.eligible).length, funding_to_check: t.funding_to_check, late_installments: t.late_installments,
       new_messages: t.new_messages, draft_lessons: t.draft_lessons,
     },
@@ -115,4 +156,4 @@ const togglePromo = (id) => (isUuid(id) ? sql.one('update promo_codes set is_act
 const listMessages = () => sql.query("select * from contact_messages order by (status = 'new') desc, created_at desc");
 const markMessageRead = (id) => (isUuid(id) ? sql.one("update contact_messages set status = 'read' where id = $1 returning *", [id]) : null);
 
-module.exports = { overview, listUsers, changeUserStatus, listAllProducts, listPromoCodes, validatePromo, savePromo, togglePromo, listMessages, markMessageRead };
+module.exports = { overview, orderMonths, periodFigures, monthlyRevenue,listUsers, changeUserStatus, listAllProducts, listPromoCodes, validatePromo, savePromo, togglePromo, listMessages, markMessageRead };

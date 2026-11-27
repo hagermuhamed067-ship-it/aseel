@@ -1,41 +1,51 @@
-<%# Product moderation — UC-41: publish / archive. %>
+<%# Products (Final Design p. 44) — UC-41: published / low stock / drafts / archived (each also a filter), craft chips, the price with
+    the Aseel fee on top (BR-01) and Archive (or Publish for drafts and archived pieces). %>
 <div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">Products</span><h1 class="hf" style="font-size:40px">Product moderation</h1></div>
+  <div class="stack gap-6"><span class="eyebrow">Admin panel</span><h1 class="hf" style="font-size:40px">Products</h1></div>
 </div>
 
-<form method="get" action="/admin/products" class="row-wrap" style="align-items:flex-end" aria-label="Filter products">
-  <label class="lbl"><span class="lbl-text">Search</span><input class="in" name="q" value="<%= f.q %>" placeholder="Piece, maker or category" style="min-width:260px"></label>
-  <label class="lbl"><span class="lbl-text">Status</span><select class="in" name="status" style="min-width:160px"><option value="">All</option>
-    <% ['published', 'draft', 'archived'].forEach((s) => { %><option value="<%= s %>" <%= f.status === s ? 'selected' : '' %>><%= statusLabel(s) %></option><% }) %></select></label>
-  <button class="btn md">Show</button>
-  <% if (f.q || f.status) { %><a href="/admin/products" class="small" style="align-self:center">Clear</a><% } %>
-</form>
+<nav class="stats" aria-label="Products by status">
+  <% [['published', 'Published', stats.published, 'Visible in the shop'], ['low', 'Low stock', stats.low, lowStock + ' pieces or fewer left'],
+      ['draft', 'Drafts', stats.draft, 'Not published yet'], ['archived', 'Archived', stats.archived, 'Hidden from the shop']].forEach(([k, l, n, s]) => { const on = f.status === k; %>
+  <a class="stat stat-link<%= on ? ' dark' : '' %>" href="/admin/products<%= qs({ status: on ? '' : k, page: '' }) %>" <%- on ? 'aria-current="page"' : '' %>><span class="l"><%= l %></span><span class="v"><%= n %></span><span class="s"><%= s %></span></a>
+  <% }) %>
+</nav>
 
-<p class="small muted" role="status"><%= plural(products.length, 'product') %></p>
-<div class="table-wrap card" style="padding:0">
-  <table class="data">
+<nav class="row-wrap" aria-label="Crafts">
+  <% [['', 'All crafts']].concat(categories.map((c) => [String(c.id), c.name])).forEach(([v, t]) => { const on = f.category === v; %>
+  <a class="chip chip-link<%= on ? ' on' : '' %>" href="/admin/products<%= qs({ category: v, page: '' }) %>" <%- on ? 'aria-current="page"' : '' %>><%= t %></a>
+  <% }) %>
+</nav>
+
+<% if (!products.length) { %><p class="note small">No products match.</p><% } else { %>
+<div class="table-wrap">
+  <table class="data tight">
     <caption class="sr-only">Products</caption>
-    <thead><tr><th scope="col">Piece</th><th scope="col">Maker</th><th scope="col" class="num">Maker price</th><th scope="col" class="num">Fee</th><th scope="col" class="num">Buyer price</th><th scope="col" class="num">Stock</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <thead><tr><th scope="col">Product</th><th scope="col">Maker</th><th scope="col">Price</th><th scope="col">+ Aseel fee</th><th scope="col">Buyer price</th><th scope="col">Stock</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
       <% products.forEach((p) => { %>
       <tr>
-        <th scope="row"><div class="row" style="align-items:center;gap:12px">
-          <% if (p.image) { %><img src="<%= p.image %>" alt="" class="thumb-sm"><% } else { %><span class="thumb-sm empty-thumb" aria-hidden="true"></span><% } %>
-          <span class="stack"><% if (p.status === 'published') { %><a href="/product/<%= p.id %>"><%= p.name %></a><% } else { %><%= p.name %><% } %><span class="small muted"><%= p.category_name %><%= p.ar_available ? ' · AR' : '' %><%= p.in_exhibition ? ' · Exhibition' : '' %></span></span></div></th>
-        <td class="small"><%= p.maker_name %><br><span class="muted"><%= MAKER_TYPE_LABEL[p.maker_type] %></span></td>
-        <td class="num"><%= egp(p.maker_price) %></td>
-        <td class="num"><%= percent(p.service_fee_rate) %> · <%= egp(p.service_fee_amount) %></td>
-        <td class="num"><%= egp(p.buyer_price) %></td>
-        <td class="num"><%= p.stock_quantity %></td>
+        <th scope="row"><div class="item-row"><% if (p.image) { %><img src="<%= p.image %>" alt="" class="thumb-xs"><% } %><span><% if (p.status === 'published') { %><a href="/product/<%= p.id %>"><%= p.name %></a><% } else { %><%= p.name %><% } %></span></div></th>
+        <td><%= p.maker_name %> · <%= p.category_name %></td>
+        <td><%= egp(p.maker_price) %></td>
+        <td class="fee-text">+ <%= egp(p.service_fee_amount) %> <span class="small">(<%= percent(p.service_fee_rate) %> fee)</span></td>
+        <td><%= egp(p.buyer_price) %></td>
+        <td><%= p.stock_quantity %></td>
         <td><%- pill(p.status) %></td>
         <td>
-          <div class="row" style="gap:6px;justify-content:flex-end">
-            <% if (p.status !== 'published') { %><form method="post" action="/admin/products/<%= p.id %>/status" class="inline-form"><input type="hidden" name="status" value="published"><button class="btn sm">Publish<span class="sr-only"> <%= p.name %></span></button></form><% } %>
-            <% if (p.status !== 'archived') { %><form method="post" action="/admin/products/<%= p.id %>/status" class="inline-form" data-confirm="Archive “<%= p.name %>”? It will be hidden from the shop."><input type="hidden" name="status" value="archived"><button class="btn sm line">Archive<span class="sr-only"> <%= p.name %></span></button></form><% } %>
-          </div>
+          <% if (p.status === 'published') { %>
+          <form method="post" action="/admin/products/<%= p.id %>/status" class="inline-form" data-confirm="Archive “<%= p.name %>”? It will be hidden from the shop."><input type="hidden" name="status" value="archived"><button class="btn sm line">Archive<span class="sr-only"> <%= p.name %></span></button></form>
+          <% } else { %>
+          <form method="post" action="/admin/products/<%= p.id %>/status" class="inline-form"><input type="hidden" name="status" value="published"><button class="btn sm">Publish<span class="sr-only"> <%= p.name %></span></button></form>
+          <% } %>
         </td>
       </tr>
       <% }) %>
     </tbody>
   </table>
 </div>
+<div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap">
+  <span class="small muted" role="status">Showing <%= result.from %>–<%= result.from + products.length - 1 %> of <%= result.total %> products</span>
+  <% if (result.pages > 1) { %><%- include('../partials/pager', { result, formAction, qs }) %><% } %>
+</div>
+<% } %>

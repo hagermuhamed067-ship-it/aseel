@@ -32,6 +32,6 @@ The October wireframes (`aseel-all-screens.svg`, `aseel-preview.png`) are older 
 - [x] Micro-funding: current request card with amount at the right, request table, dark "If your request is funded" box. Incubator: featured lesson hero + topic chips + lesson cards.
 
 ## Phase 4 — Funder portal (pp. 38–41) and Admin panel (pp. 42–47)
-- [ ] Funder: 4 stats, funding policy, open applications rows with maker-type chips, investments table on the dashboard; review page with dark Your return / Your decision boxes and three buttons; transfer box.
-- [ ] Admin overview: 4 stats, Needs your attention list, Sales by category bars, fee/return tiles, recent orders.
-- [ ] Users: chips (Pending approval, Artisans and families, Buyers, Funders and supporters, Everyone) + search. Products: 4 stats + craft chips + table with Archive. Orders and payouts: 4 stats, "Needs action / All orders", order cards with maker rows and actions. Funding: policy + one table with actions. Content and revenue: fee tiles incl. Premium/Sponsorships "Not launched", fees by month, promo codes, messages, lessons.
+- [x] Funder: 4 stats, funding policy, open applications rows with maker-type chips, investments table on the dashboard; review page with dark Your return / Your decision boxes and three buttons; transfer box.
+- [x] Admin overview: 4 stats, Needs your attention list, Sales by category bars, fee/return tiles, recent orders.
+- [x] Users: chips (Pending approval, Artisans and families, Buyers, Funders and supporters, Everyone) + search. Products: 4 stats + craft chips + table with Archive. Orders and payouts: 4 stats, "Needs action / All orders", order cards with maker rows and actions. Funding: policy + one table with actions. Content and revenue: fee tiles incl. Premium/Sponsorships "Not launched", fees by month, promo codes, messages, lessons.

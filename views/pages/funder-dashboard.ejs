@@ -1,63 +1,47 @@
-<%# Funder dashboard — UC-32 (policy: fixed 10% return; totals funded and returned), UC-33 (applications listed by Aseel, filter by maker type). %>
+<%# Funder dashboard (Final Design p. 38) — UC-32 (policy: fixed 10% return; totals), UC-33 (applications listed by Aseel, filter by
+    maker type, BR-21), UC-38 (my investments · repayment tracking). %>
+<% const pct = Math.round(R.RETURN_RATE * 100) + '%'; %>
 <div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">Funder dashboard</span><h1 class="hf" style="font-size:40px">Back a maker, keep a craft alive.</h1></div>
+  <div class="stack gap-6"><span class="eyebrow">Funder dashboard</span><h1 class="hf" style="font-size:40px">Makers seeking support</h1></div>
 </div>
 
 <section class="stats" aria-label="Your totals">
-  <div class="stat dark"><span class="l">Total funded</span><span class="v"><%= egp(totals.funded_total) %></span><span class="s"><%= plural(totals.active, 'active investment') %> · <%= totals.repaid %> repaid</span></div>
-  <div class="stat"><span class="l">Returned so far</span><span class="v"><%= money2(totals.returned_total) %></span><span class="s">of <%= money2(totals.expected_total) %> expected</span></div>
-  <div class="stat"><span class="l">Your expected return</span><span class="v"><%= money2(totals.expected_return) %></span><span class="s">Fixed <%= Math.round(R.RETURN_RATE * 100) %>% on every amount</span></div>
-  <div class="stat"><span class="l">Late installments</span><span class="v"><%= totals.late_installments %></span><span class="s">Collected from the maker's next payouts</span></div>
+  <div class="stat"><span class="l">Makers you funded</span><span class="v"><%= totals.makers %></span></div>
+  <div class="stat"><span class="l">Total funded</span><span class="v"><%= egp(totals.funded_total) %></span><span class="s"><%= money2(totals.returned_total) %> repaid to you so far</span></div>
+  <div class="stat"><span class="l">Expected return (<%= pct %>)</span><span class="v"><%= money2(totals.expected_return) %></span><span class="s">Once every installment is paid</span></div>
+  <div class="stat dark"><span class="l">Open applications</span><span class="v"><%= allListed %></span></div>
 </section>
 
-<section class="note stack gap-6" aria-labelledby="policy-title">
-  <strong id="policy-title" style="font-weight:500">Funding policy</strong>
-  <ul class="small" style="margin:0;padding-left:18px">
-    <li>A fixed <%= Math.round(R.RETURN_RATE * 100) %>% return: the maker repays the amount × <%= (1 + R.RETURN_RATE).toFixed(2) %>.</li>
-    <li>Requests of EGP <%= R.MIN_AMOUNT.toLocaleString('en-US') %>–<%= R.MAX_AMOUNT.toLocaleString('en-US') %>, repaid monthly over <%= R.MIN_MONTHS %>–<%= R.MAX_MONTHS %> months, starting one month after your transfer.</li>
-    <li>One funder funds the full amount of a request; only that funder confirms the transfer.</li>
-    <li>You see only requests the Aseel team has checked and listed. Installments are collected from the maker's payouts when parcels are delivered.</li>
+<%- include('../partials/funding-policy', { R }) %>
+
+<section class="stack gap-14" aria-labelledby="apps-title">
+  <div class="section-head" style="align-items:center">
+    <h2 id="apps-title" class="hf" style="font-size:24px">Open applications</h2>
+    <nav class="row-wrap" aria-label="Filter by maker type">
+      <% [['', 'All']].concat(makerTypes.map((t) => [t, MAKER_TYPE_PLURAL[t]])).forEach(([v, t]) => { const on = makerType === v; %>
+      <a class="chip chip-link<%= on ? ' on' : '' %>" href="/funder<%= v ? '?maker_type=' + v : '' %>" <%- on ? 'aria-current="page"' : '' %>><%= t %></a>
+      <% }) %>
+    </nav>
+  </div>
+  <% if (!applications.length) { %><div class="note small">No applications are listed right now<%= makerType ? ' for this maker type' : '' %>. The Aseel team lists new requests after checking them.</div><% } %>
+  <ul class="plain-list stack gap-10">
+    <% applications.forEach((r) => { %>
+    <li class="app-row" aria-labelledby="app-<%= r.id %>">
+      <div class="row" style="gap:12px;align-items:center;min-width:0">
+        <%- avatar(40) %>
+        <div class="stack"><strong id="app-<%= r.id %>" style="font-weight:500"><%= r.maker_name %></strong><span class="small muted"><%= r.maker_city %></span></div>
+      </div>
+      <span class="type-chip"><%= MAKER_TYPE_LABEL[r.maker_type] %></span>
+      <div class="stack"><span class="small muted">Purpose</span><span class="small"><%= r.purpose %></span></div>
+      <div class="stack"><span class="small muted">Requested</span><span><%= egp(r.amount) %></span></div>
+      <div class="stack"><span class="small muted">Your return · <%= plural(r.repayment_months, 'month') %></span><span>+ <%= money2(r.plan.profit) %></span></div>
+      <a class="btn sm" href="/funder/applications/<%= r.id %>">Review<span class="sr-only"> <%= r.request_number %> by <%= r.maker_name %></span></a>
+    </li>
+    <% }) %>
   </ul>
 </section>
 
-<% if (awaitingTransfer.length) { %>
-<section class="paper stack gap-10" aria-labelledby="await-title">
-  <h2 id="await-title" class="hf" style="font-size:20px">Waiting for your transfer</h2>
-  <% awaitingTransfer.forEach((r) => { %>
-  <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap">
-    <span><%= r.request_number %> · <%= r.maker_name %> · <%= egp(r.amount) %></span>
-    <a class="btn md" href="/funder/applications/<%= r.id %>#transfer">Confirm the transfer</a>
-  </div>
-  <% }) %>
-</section>
-<% } %>
-
-<section class="stack gap-14" aria-labelledby="apps-title">
-  <div class="section-head">
-    <h2 id="apps-title" class="hf" style="font-size:28px">Applications listed by Aseel (<%= applications.length %><%= makerType ? ' of ' + allListed : '' %>)</h2>
-    <form method="get" action="/funder" class="row" style="align-items:flex-end">
-      <label class="lbl"><span class="lbl-text">Maker type</span>
-        <select class="in" name="maker_type" style="min-width:220px"><option value="">All makers</option>
-          <% makerTypes.forEach((t) => { %><option value="<%= t %>" <%= makerType === t ? 'selected' : '' %>><%= MAKER_TYPE_PLURAL[t] %></option><% }) %></select></label>
-      <button class="btn md">Filter</button>
-    </form>
-  </div>
-  <% if (!applications.length) { %><div class="note">No applications are listed right now<%= makerType ? ' for this maker type' : '' %>. The Aseel team lists new requests after checking them.</div><% } %>
-  <div class="g2">
-    <% applications.forEach((r) => { %>
-    <article class="card stack gap-10" aria-labelledby="app-<%= r.id %>">
-      <div class="order-card-head">
-        <div class="stack gap-6"><span class="eyebrow" style="font-size:11px"><%= r.request_number %> · <%= MAKER_TYPE_LABEL[r.maker_type] %></span>
-          <h3 id="app-<%= r.id %>" class="hf" style="font-size:20px"><%= r.purpose %></h3>
-          <span class="small muted"><%= r.maker_name %> · <%= r.maker_craft %> · <%= r.maker_city %></span></div>
-        <%- pill(r.status) %>
-      </div>
-      <div class="kv"><span>Amount</span><strong style="font-weight:500"><%= egp(r.amount) %></strong></div>
-      <div class="kv small"><span><%= r.repayment_months %> monthly installments of</span><span><%= egp(r.installment_amount) %></span></div>
-      <div class="kv small"><span>Your return (<%= Math.round(R.RETURN_RATE * 100) %>%)</span><span><%= money2(r.plan.profit) %></span></div>
-      <% if (r.maker_reply) { %><p class="small"><%- pill('info_requested', 'Answered a question') %></p><% } %>
-      <a class="btn md line" href="/funder/applications/<%= r.id %>" style="align-self:flex-start">Review application<span class="sr-only"> <%= r.request_number %></span></a>
-    </article>
-    <% }) %>
-  </div>
+<section class="stack gap-14" aria-labelledby="inv-title">
+  <h2 id="inv-title" class="hf" style="font-size:24px">My investments · repayment tracking</h2>
+  <%- include('../partials/investments-table', { investments }) %>
 </section>

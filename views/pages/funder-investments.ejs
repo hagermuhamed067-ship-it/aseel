@@ -1,41 +1,8 @@
-<%# My investments — UC-38: installments paid, repaid so far, late installments, expected return. %>
+<%# My investments (Final Design p. 41) — UC-38: installments paid, repaid so far, late installments; the funding policy below. %>
 <div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">My investments</span><h1 class="hf" style="font-size:40px">Your investments and repayments</h1></div>
+  <div class="stack gap-6"><span class="eyebrow">My investments</span><h1 class="hf" style="font-size:40px">Repayment tracking</h1></div>
 </div>
 
-<section class="stats" aria-label="Totals">
-  <div class="stat dark"><span class="l">Total funded</span><span class="v"><%= egp(totals.funded_total) %></span></div>
-  <div class="stat"><span class="l">Repaid so far</span><span class="v"><%= money2(totals.returned_total) %></span><span class="s">of <%= money2(totals.expected_total) %></span></div>
-  <div class="stat"><span class="l">Expected return (<%= Math.round(R.RETURN_RATE * 100) %>%)</span><span class="v"><%= money2(totals.expected_return) %></span></div>
-  <div class="stat"><span class="l">Late installments</span><span class="v"><%= totals.late_installments %></span></div>
-</section>
+<%- include('../partials/investments-table', { investments }) %>
 
-<% if (!investments.length) { %>
-<div class="note">You have not funded a request yet. <a href="/funder">See the applications listed by Aseel</a>.</div>
-<% } %>
-
-<div class="stack gap-18">
-  <% investments.forEach((r) => { const pct = r.total_repayable ? Math.round(r.repaid_so_far / r.total_repayable * 100) : 0; %>
-  <article class="card stack gap-14" aria-labelledby="inv-<%= r.id %>">
-    <div class="order-card-head">
-      <div class="stack gap-6"><span class="eyebrow" style="font-size:11px"><%= r.request_number %> · <%= MAKER_TYPE_LABEL[r.maker_type] %></span>
-        <h2 id="inv-<%= r.id %>" class="hf" style="font-size:22px"><a href="/funder/applications/<%= r.id %>" style="text-decoration:none"><%= r.purpose %></a></h2>
-        <span class="small muted"><%= r.maker_name %> · <%= r.disbursed_at ? 'Transferred ' + date(r.disbursed_at) : 'Approved ' + date(r.decided_at) %></span></div>
-      <%- pill(r.status) %>
-    </div>
-    <% if (r.status === 'approved') { %>
-    <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap"><p class="small">Waiting for your transfer of <%= egp(r.amount) %>.</p><a class="btn md" href="/funder/applications/<%= r.id %>#transfer">Confirm the transfer</a></div>
-    <% } else { %>
-    <div class="g4">
-      <div class="stack gap-6"><span class="small muted">Funded</span><strong style="font-weight:500"><%= egp(r.amount) %></strong></div>
-      <div class="stack gap-6"><span class="small muted">Installments paid</span><strong style="font-weight:500"><%= r.installments_paid %> / <%= r.repayment_months %></strong></div>
-      <div class="stack gap-6"><span class="small muted">Repaid so far</span><strong style="font-weight:500"><%= money2(r.repaid_so_far) %></strong></div>
-      <div class="stack gap-6"><span class="small muted">Late</span><strong style="font-weight:500"><%= r.installments_late %></strong></div>
-    </div>
-    <div class="bar" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100" aria-label="Repaid <%= pct %>%"><span style="width:<%= pct %>%"></span></div>
-    <% if (r.next_installment) { %><p class="small">Next installment: <%= money2(r.next_installment.amount) %> · due <%= date(r.next_installment.due_date) %> <%- r.next_installment.status === 'late' ? pill('late') : '' %></p><% } %>
-    <details><summary class="small">Installment schedule</summary><%- include('../partials/installments', { r }) %></details>
-    <% } %>
-  </article>
-  <% }) %>
-</div>
+<%- include('../partials/funding-policy', { R }) %>

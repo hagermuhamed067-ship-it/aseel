@@ -1,0 +1,28 @@
+<%# My investments · repayment tracking (Final Design pp. 38, 41) — UC-38. Expects `investments`. %>
+<% if (!investments.length) { %>
+<p class="note small">You have not funded a request yet. Open applications are listed above on your <a href="/funder">dashboard</a>.</p>
+<% } else { %>
+<div class="table-wrap">
+  <table class="data tight">
+    <caption class="sr-only">Your investments and their repayment</caption>
+    <thead><tr><th scope="col">Maker</th><th scope="col">Funded</th><th scope="col">To be repaid</th><th scope="col">Installments</th><th scope="col">Paid</th><th scope="col">Repaid so far</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+      <% investments.forEach((r) => { %>
+      <tr>
+        <th scope="row"><a href="/funder/applications/<%= r.id %>"><%= r.maker_name %><span class="sr-only"> · <%= r.request_number %></span></a></th>
+        <td><%= egp(r.amount) %></td>
+        <td><%= money2(r.total_repayable) %></td>
+        <td><%= egp(r.installment_amount) %> × <%= r.repayment_months %></td>
+        <td><%= r.installments_paid %> of <%= r.repayment_months %></td>
+        <td><%= money2(r.repaid_so_far) %></td>
+        <td><%- r.status === 'approved' ? pill('approved', 'Funded · transfer pending')
+              : r.status === 'repaid' ? pill('repaid', 'Completed')
+              : r.status === 'defaulted' || r.status === 'rejected' ? pill(r.status)
+              : r.installments_late ? pill('late', r.installments_late + ' late')
+              : pill('active', 'On track') %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<% } %>

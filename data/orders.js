@@ -55,7 +55,9 @@ async function cartSummary(buyerId, { promoCode, shippingMethod } = {}) {
   if (promoCode) {
     const code = await findPromo(promoCode);
     const check = rules.checkPromo(code, { itemsTotal, buyerUsedCodeIds: await buyerUsedCodeIds(buyerId), buyerHasOrders: await buyerHasOrders(buyerId) });
-    promo = { id: code ? code.id : null, code: code ? code.code : String(promoCode).toUpperCase(), ok: check.ok, reason: check.reason, description: code ? code.description : null };
+    promo = { id: code ? code.id : null, code: code ? code.code : String(promoCode).toUpperCase(), ok: check.ok, reason: check.reason,
+      // What the buyer sees next to the code; the admin's description stays internal (Final Design p. 47).
+      description: !code ? null : code.percent_off ? Number(code.percent_off) + '% off' : 'EGP ' + Number(code.amount_off).toLocaleString('en-US') + ' off' };
     if (check.ok) discount = rules.promoDiscount(code, itemsTotal, feesTotal);
   }
   const makers = new Set(ok.map((l) => l.product.maker_id));

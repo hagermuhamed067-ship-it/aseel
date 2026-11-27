@@ -21,7 +21,8 @@ test('funder: listed applications only, filter, decide, transfer (AD-5, SD-4)', 
   r = await f.follow(await f.post('/funder/applications/' + uid('fr-2044') + '/decision', { decision: 'info', note: '' }));
   assert.ok(flashOf(r.text).includes('write your question'));
   r = await f.follow(await f.post('/funder/applications/' + uid('fr-2041') + '/decision', { decision: 'approve', note: 'Good plan' }));
-  assert.ok(r.text.includes('Confirm the transfer') && r.text.includes('Funded'));
+  assert.ok(r.text.includes('Transfer the funding') && /I have transferred EGP [\d,]+/.test(r.text) && r.text.includes('Funded'));
+  assert.ok((await f.req('/funder')).text.includes('Funded · transfer pending'), 'the investments table shows the pending transfer');
 
   const other = client(srv.base);
   await other.login('rania@aseel.test');   // pending funder (BR-08)
@@ -58,14 +59,16 @@ test('admin: products, Fawry, delivery, payouts (UC-41 .. UC-45)', async () => {
   const a = client(srv.base);
   await a.login('admin@aseel.test');
   assert.ok((await a.req('/admin/products?status=draft')).text.includes('Carved Olive Spoon Set'));
-  let r = await a.req('/admin/orders?tab=fawry');
-  assert.ok(r.text.includes('71820394517'));
+  const prods = (await a.req('/admin/products')).text;
+  assert.ok(prods.includes('Low stock') && prods.includes('All crafts') && /Showing 1–20 of \d+ products/.test(prods));
+  let r = await a.req('/admin/orders');
+  assert.ok(r.text.includes('Needs action') && r.text.includes('Confirm Fawry payment · 71820394517'));
   const payId = r.text.match(new RegExp('/admin/payments/(' + UUID + ')/confirm'))[1];
   r = await a.follow(await a.post('/admin/payments/' + payId + '/confirm', {}));
   assert.ok(flashOf(r.text).includes('Fawry payment confirmed'));
 
-  r = await a.req('/admin/orders?tab=deliveries');
-  const vo = r.text.match(new RegExp('<th scope="row">AS-10482</th><td>Om Mohamed</td>[\\s\\S]*?/admin/vendor-orders/(' + UUID + ')/deliver'))[1];
+  r = await a.req('/admin/orders');
+  const vo = r.text.match(new RegExp('#AS-10482<[\\s\\S]*?<th scope="row">Om Mohamed</th>[\\s\\S]*?/admin/vendor-orders/(' + UUID + ')/deliver'))[1];
   r = await a.follow(await a.post('/admin/vendor-orders/' + vo + '/deliver', {}));
   assert.ok(flashOf(r.text).includes('Payout of EGP'), flashOf(r.text));
   r = await a.follow(await a.post('/admin/vendor-orders/' + vo + '/deliver', {}));
@@ -99,5 +102,6 @@ test('admin: messages, promo codes, lessons, revenue (UC-47, UC-52, UC-53)', asy
   const m = client(srv.base);
   await m.login('om.mohamed@aseel.test');
   assert.ok((await m.req('/artisan/learning')).text.includes('Selling to tourists'));
-  assert.ok((await a.req('/admin/content?tab=revenue')).text.includes('Not launched — planned revenue stream'));
+  const content = (await a.req('/admin/content')).text;
+  assert.ok(content.includes('Premium listings') && content.includes('Not launched') && content.includes('Planned revenue stream') && content.includes('Service fees by month'));
 });

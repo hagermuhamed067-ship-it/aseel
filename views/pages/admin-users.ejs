@@ -1,39 +1,42 @@
-<%# User management — UC-40: approve & verify, decline, suspend, reactivate (BR-08, AD-1). %>
+<%# User management (Final Design p. 43) — UC-40: approve & verify or decline new makers and funders (BR-08, AD-1), suspend and
+    reactivate accounts. Chips for the groups and a search by name or email. %>
+<%
+  const views = [['pending', 'Pending approval' + ' (' + pendingCount + ')'], ['maker', 'Artisans and families'], ['buyer', 'Buyers'], ['funder', 'Funders and supporters'], ['all', 'Everyone']];
+  const typeOf = (u) => u.maker ? MAKER_TYPE_LABEL[u.maker.maker_type] + ' · ' + u.maker.craft : { buyer: 'Buyer', funder: 'Funder / Supporter', admin: 'Administrator' }[u.role] || ROLE_LABEL[u.role];
+%>
 <div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">Users</span><h1 class="hf" style="font-size:40px">User management</h1></div>
-  <% if (pendingCount) { %><a class="btn" href="/admin/users?status=pending"><%= pendingCount %> waiting for approval</a><% } %>
+  <div class="stack gap-6"><span class="eyebrow">Admin panel</span><h1 class="hf" style="font-size:40px">User management</h1></div>
 </div>
 
-<form method="get" action="/admin/users" class="row-wrap" style="align-items:flex-end" aria-label="Filter users">
-  <label class="lbl"><span class="lbl-text">Search</span><input class="in" name="q" value="<%= f.q %>" placeholder="Name, email or phone" style="min-width:240px"></label>
-  <label class="lbl"><span class="lbl-text">Role</span><select class="in" name="role" style="min-width:170px"><option value="">All roles</option>
-    <% ['buyer', 'maker', 'funder', 'admin'].forEach((r) => { %><option value="<%= r %>" <%= f.role === r ? 'selected' : '' %>><%= ROLE_LABEL[r] %></option><% }) %></select></label>
-  <label class="lbl"><span class="lbl-text">Status</span><select class="in" name="status" style="min-width:150px"><option value="">All</option>
-    <% ['pending', 'active', 'suspended', 'declined'].forEach((s) => { %><option value="<%= s %>" <%= f.status === s ? 'selected' : '' %>><%= statusLabel(s) %></option><% }) %></select></label>
-  <button class="btn md">Show</button>
-  <% if (f.q || f.role || f.status) { %><a href="/admin/users" class="small" style="align-self:center">Clear</a><% } %>
+<form method="get" action="/admin/users" class="search-row" role="search" aria-label="Search users">
+  <input type="hidden" name="show" value="<%= show %>">
+  <label class="sr-only" for="user-q">Search by name or email</label>
+  <span class="search-ic" aria-hidden="true"><%- icon('search', 16) %></span>
+  <input class="in" id="user-q" name="q" value="<%= q %>" placeholder="Search by name or email">
+  <button class="btn md">Search</button>
+  <% if (q) { %><a href="/admin/users?show=<%= show %>" class="small">Clear</a><% } %>
 </form>
 
-<p class="small muted" role="status"><%= plural(users.length, 'account') %></p>
-<div class="table-wrap card" style="padding:0">
+<nav class="row-wrap" aria-label="Show users">
+  <% views.forEach(([v, t]) => { const on = show === v; %>
+  <a class="chip chip-link<%= on ? ' on' : '' %>" href="/admin/users?show=<%= v %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" <%- on ? 'aria-current="page"' : '' %>><%= t %></a>
+  <% }) %>
+</nav>
+
+<% if (!users.length) { %><p class="note small"><%= show === 'pending' ? 'No accounts are waiting for approval.' : 'No accounts match.' %></p><% } else { %>
+<div class="table-wrap">
   <table class="data">
     <caption class="sr-only">Users</caption>
-    <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Details</th><th scope="col">Joined</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Joined</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
     <tbody>
       <% users.forEach((u) => { %>
       <tr>
-        <th scope="row"><%= u.full_name %><br><span class="small muted"><%= u.email || u.phone %></span></th>
-        <td><%= ROLE_LABEL[u.role] %></td>
-        <td class="small">
-          <% if (u.maker) { %><%= MAKER_TYPE_LABEL[u.maker.maker_type] %> · <%= u.maker.craft %> · <%= u.maker.city %> · fee <%= percent(feeRates[u.maker.maker_type]) %>
-            <% if (u.record && u.record.parcels_delivered) { %><br><span class="muted"><%= u.record.parcels_delivered %> delivered · <%= u.record.rating.n ? u.record.rating.avg.toFixed(1) + '★' : 'no ratings' %></span><% } %>
-          <% } else { %>—<% } %>
-          <% if (u.onboarding_support) { %><br><%- pill('info_requested', 'Asked for accessibility support') %><% } %>
-        </td>
-        <td class="small"><%= date(u.created_at) %></td>
-        <td><%- pill(u.status) %><% if (u.is_verified) { %><br><span class="small muted">Verified</span><% } %></td>
+        <th scope="row"><div class="stack"><span><%= u.full_name %></span><span class="small muted"><%= u.email || u.phone %></span></div></th>
+        <td><%= typeOf(u) %><% if (u.onboarding_support) { %><br><span class="small muted">Asked for accessibility support</span><% } %></td>
+        <td><%= date(u.created_at) %></td>
+        <td><%- pill(u.status) %></td>
         <td>
-          <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
             <% if (u.id !== user.id) { %>
               <% if (u.status === 'pending') { %>
               <form method="post" action="/admin/users/<%= u.id %>/approve" class="inline-form"><button class="btn sm">Approve &amp; verify<span class="sr-only"> <%= u.full_name %></span></button></form>
@@ -42,7 +45,7 @@
               <form method="post" action="/admin/users/<%= u.id %>/suspend" class="inline-form" data-confirm="Suspend <%= u.full_name %>? They will not be able to log in."><button class="btn sm line">Suspend<span class="sr-only"> <%= u.full_name %></span></button></form>
               <% } else if (u.status === 'suspended') { %>
               <form method="post" action="/admin/users/<%= u.id %>/reactivate" class="inline-form"><button class="btn sm">Reactivate<span class="sr-only"> <%= u.full_name %></span></button></form>
-              <% } %>
+              <% } else { %><span class="small muted">—</span><% } %>
             <% } else { %><span class="small muted">You</span><% } %>
           </div>
         </td>
@@ -51,3 +54,4 @@
     </tbody>
   </table>
 </div>
+<% } %>

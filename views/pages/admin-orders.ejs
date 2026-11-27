@@ -1,117 +1,75 @@
-<%# Orders & payouts — UC-42 (confirm Fawry payments), UC-43 (mark a parcel delivered) with UC-44 (payout + installment
-    collection), UC-45 (send payouts every Sunday for parcels delivered at least 3 days earlier, BR-19). AD-4, SD-5. %>
+<%# Orders and payouts (Final Design p. 45) — UC-42 (confirm Fawry payments), UC-43 (mark a parcel delivered) with UC-44 (payout +
+    funding installment collection, BR-06), UC-45 (send payouts every Sunday for parcels delivered at least 3 days earlier, BR-19).
+    Each maker's line: to maker + Aseel fee = buyer paid (BR-01). AD-4, SD-5. %>
 <div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">Orders &amp; payouts</span><h1 class="hf" style="font-size:40px">Orders, deliveries and payouts</h1></div>
+  <div class="stack gap-6"><span class="eyebrow">Admin panel</span><h1 class="hf" style="font-size:40px">Orders and payouts</h1></div>
 </div>
 
-<nav class="row-wrap" aria-label="Sections">
-  <% tabs.forEach((t) => { const on = t.key === tab; %>
-  <a class="chip chip-link<%= on ? ' on' : '' %>" href="/admin/orders?tab=<%= t.key %>" <%- on ? 'aria-current="page"' : '' %>><%= t.label %> (<%= t.n %>)</a>
-  <% }) %>
+<section class="stats" aria-label="Orders and payouts">
+  <div class="stat"><span class="l">Awaiting payment</span><span class="v"><%= stats.awaiting %></span><span class="s">Fawry codes not paid yet</span></div>
+  <div class="stat"><span class="l">Maker parcels on the way</span><span class="v"><%= stats.on_the_way %></span><span class="s">New, preparing or shipped</span></div>
+  <div class="stat"><span class="l">Payouts to send</span><span class="v"><%= stats.payouts %></span><span class="s">Delivered, maker not paid yet</span></div>
+  <div class="stat dark"><span class="l">Orders</span><span class="v"><%= stats.orders %></span><span class="s">Most recent <%= recentMax %></span></div>
+</section>
+
+<nav class="row-wrap" aria-label="Show orders">
+  <a class="chip chip-link<%= view === 'action' ? ' on' : '' %>" href="/admin/orders" <%- view === 'action' ? 'aria-current="page"' : '' %>>Needs action (<%= needCount %>)</a>
+  <a class="chip chip-link<%= view === 'all' ? ' on' : '' %>" href="/admin/orders?view=all" <%- view === 'all' ? 'aria-current="page"' : '' %>>All orders</a>
 </nav>
 
-<% if (tab === 'fawry') { %>
-<section class="stack gap-14" aria-labelledby="fawry-title">
-  <h2 id="fawry-title" class="hf" style="font-size:24px">Fawry payments to confirm</h2>
-  <p class="small muted">When a buyer pays at Fawry, confirm the payment here: the payment becomes succeeded and the order paid. Codes expire after 48 hours.</p>
-  <% if (!fawry.length) { %><div class="note">No Fawry payments are waiting.</div><% } else { %>
-  <div class="table-wrap card" style="padding:0">
-    <table class="data">
-      <caption class="sr-only">Pending Fawry payments</caption>
-      <thead><tr><th scope="col">Reference code</th><th scope="col">Order</th><th scope="col">Buyer</th><th scope="col" class="num">Amount</th><th scope="col">Valid until</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
-      <tbody>
-        <% fawry.forEach((p) => { %>
-        <tr>
-          <th scope="row"><%= p.provider_reference %></th><td><%= p.order_number %></td><td><%= p.buyer_name %></td><td class="num"><%= egp(p.amount) %></td>
-          <td><%= dateTime(p.expires_at) %><% if (p.expired) { %><br><%- pill('failed', 'Code expired') %><% } %></td>
-          <td><% if (!p.expired) { %><form method="post" action="/admin/payments/<%= p.id %>/confirm" class="inline-form" data-confirm="Confirm that Fawry received <%= egp(p.amount) %> for <%= p.order_number %>?"><button class="btn sm">Confirm payment<span class="sr-only"> <%= p.provider_reference %></span></button></form>
-            <% } else { %><span class="small muted">The buyer can ask for a new code</span><% } %></td>
-        </tr>
-        <% }) %>
-      </tbody>
-    </table>
-  </div>
-  <% } %>
-</section>
-<% } %>
+<% if (!list.length) { %><p class="note small">Nothing needs your action right now.</p><% } %>
 
-<% if (tab === 'deliveries') { %>
-<section class="stack gap-14" aria-labelledby="del-title">
-  <h2 id="del-title" class="hf" style="font-size:24px">Shipped parcels to mark delivered</h2>
-  <p class="small muted">Marking a parcel delivered creates the maker's payout (gross = the maker's full prices) and collects any due funding installment — whole installments only.</p>
-  <% if (!shipped.length) { %><div class="note">No shipped parcels are waiting.</div><% } else { %>
-  <div class="table-wrap card" style="padding:0">
-    <table class="data">
-      <caption class="sr-only">Shipped parcels</caption>
-      <thead><tr><th scope="col">Order</th><th scope="col">Maker</th><th scope="col">Buyer</th><th scope="col">Courier</th><th scope="col">Shipped</th><th scope="col" class="num">Maker total</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
-      <tbody>
-        <% shipped.forEach((p) => { %>
-        <tr>
-          <th scope="row"><%= p.order_number %></th><td><%= p.maker_name %></td><td><%= p.buyer_name %></td><td class="small"><%= p.courier %><br><%= p.tracking_number %></td><td><%= date(p.shipped_at) %></td><td class="num"><%= egp(p.maker_total) %></td>
-          <td><form method="post" action="/admin/vendor-orders/<%= p.id %>/deliver" class="inline-form" data-confirm="Mark the parcel of <%= p.maker_name %> (<%= p.order_number %>) as delivered?"><button class="btn sm">Mark delivered<span class="sr-only"> <%= p.order_number %> from <%= p.maker_name %></span></button></form></td>
-        </tr>
-        <% }) %>
-      </tbody>
-    </table>
-  </div>
-  <% } %>
-</section>
-<% } %>
+<div class="stack gap-18">
+  <% list.forEach((o) => {
+       const live = o.parcels.filter((p) => p.status !== 'cancelled');
+       const anyShipped = live.some((p) => ['shipped', 'delivered'].includes(p.status));
+       const payPill = o.payment.status === 'pending' ? pill('pending_payment') : o.payment.status === 'succeeded' ? pill('paid') : pill(o.payment.status);
+       const delPill = o.status === 'cancelled' ? pill('cancelled') : o.status === 'pending_payment' ? '' : !anyShipped ? pill('new', 'Not shipped yet') : pill(o.shown_status); %>
+  <article class="card stack gap-14" id="o-<%= o.order_number %>" aria-labelledby="ot-<%= o.order_number %>">
+    <div class="order-card-head">
+      <div class="stack gap-6">
+        <h2 id="ot-<%= o.order_number %>" class="hf" style="font-size:20px">#<%= o.order_number %></h2>
+        <span class="small muted"><%= date(o.placed_at) %> · <%= o.buyer_name %> · <%= egp(o.grand_total) %> · <%= PAYMENT_LABEL[o.payment.method] %></span>
+      </div>
+      <span class="row" style="gap:6px"><%- payPill %> <%- delPill %></span>
+    </div>
 
-<% if (tab === 'payouts') { const due = payouts.filter((m) => m.eligible); const later = payouts.filter((m) => !m.paid_at && !m.eligible); const paid = payouts.filter((m) => m.paid_at); %>
-<section class="stack gap-14" aria-labelledby="pay-title">
-  <div class="section-head">
-    <div class="stack gap-6"><h2 id="pay-title" class="hf" style="font-size:24px">Payouts for <%= date(nextSunday, { weekday: 'long', day: 'numeric', month: 'short' }) %></h2>
-      <span class="small muted">Parcels delivered at least <%= delayDays %> days before Sunday. Transfer the net amounts, then mark them paid.<%= isSunday ? '' : ' Today is not Sunday — you can prepare the transfers.' %></span></div>
-    <% if (due.length) { %>
-    <form method="post" action="/admin/payouts/pay-all" class="inline-form" data-confirm="Mark all <%= due.length %> due payouts (<%= egp(due.reduce((s, m) => s + m.net_amount, 0)) %>) as paid?"><button class="btn">Mark all <%= due.length %> as paid</button></form>
+    <% if (o.fawry_pending) { const f = o.fawry_pending; %>
+      <% if (!f.expired) { %>
+      <form method="post" action="/admin/payments/<%= f.id %>/confirm" class="inline-form" data-confirm="Confirm that Fawry received <%= egp(f.amount) %> for <%= o.order_number %>?">
+        <button class="btn sm">Confirm Fawry payment · <%= f.provider_reference %></button>
+        <span class="small muted">Valid until <%= dateTime(f.expires_at) %></span>
+      </form>
+      <% } else { %><p class="small muted">Fawry code <%= f.provider_reference %> expired on <%= dateTime(f.expires_at) %>. The buyer can ask for a new code.</p><% } %>
     <% } %>
-  </div>
-  <% const table = (rows, caption, withAction) => { %>
-  <div class="table-wrap card" style="padding:0">
-    <table class="data">
-      <caption class="sr-only"><%= caption %></caption>
-      <thead><tr><th scope="col">Maker</th><th scope="col">Order</th><th scope="col">Delivered</th><th scope="col" class="num">Gross</th><th scope="col" class="num">Installments</th><th scope="col" class="num">Net</th><th scope="col"><%= withAction ? '<span class="sr-only">Action</span>' : 'Paid' %></th></tr></thead>
-      <tbody>
-        <% rows.forEach((m) => { %>
-        <tr>
-          <th scope="row"><%= m.maker_name %></th><td><%= m.order_number %></td><td><%= date(m.delivered_at) %></td><td class="num"><%= egp(m.gross_amount) %></td>
-          <td class="num"><%= m.installment_deduction ? '− ' + money2(m.installment_deduction) : '—' %></td><td class="num"><strong style="font-weight:500"><%= money2(m.net_amount) %></strong></td>
-          <td><% if (withAction) { %><form method="post" action="/admin/payouts/<%= m.id %>/paid" class="inline-form"><button class="btn sm">Mark paid<span class="sr-only"> for <%= m.maker_name %> <%= m.order_number %></span></button></form>
-              <% } else { %><%= m.paid_at ? date(m.paid_at) : 'From ' + date(m.payout_date) %><% } %></td>
-        </tr>
-        <% }) %>
-      </tbody>
-    </table>
-  </div>
-  <% } %>
-  <% if (!due.length) { %><div class="note">No payouts are due this Sunday.</div><% } else { table(due, 'Payouts due', true); } %>
-  <% if (later.length) { %><h3 class="hf" style="font-size:20px">Waiting for a later Sunday</h3><% table(later, 'Payouts not yet due', false); } %>
-  <% if (paid.length) { %><h3 class="hf" style="font-size:20px">Paid</h3><% table(paid, 'Paid payouts', false); } %>
-</section>
-<% } %>
 
-<% if (tab === 'orders') { %>
-<section class="stack gap-14" aria-labelledby="all-title">
-  <h2 id="all-title" class="hf" style="font-size:24px">All orders</h2>
-  <div class="table-wrap card" style="padding:0">
-    <table class="data">
-      <caption class="sr-only">All orders</caption>
-      <thead><tr><th scope="col">Order</th><th scope="col">Buyer</th><th scope="col">Parcels</th><th scope="col" class="num">Items</th><th scope="col" class="num">Shipping</th><th scope="col" class="num">Discount</th><th scope="col" class="num">Total</th><th scope="col">Payment</th><th scope="col">Status</th></tr></thead>
-      <tbody>
-        <% orders.forEach((o) => { %>
-        <tr>
-          <th scope="row"><%= o.order_number %><br><span class="small muted"><%= date(o.placed_at) %></span></th>
-          <td><%= o.buyer_name %></td>
-          <td class="small"><% o.parcels.forEach((p) => { %><%= p.maker_name %> <%- pill(p.status) %><br><% }) %></td>
-          <td class="num"><%= egp(o.items_total) %></td><td class="num"><%= egp(o.shipping_fee) %></td><td class="num"><%= o.discount_amount ? '− ' + egp(o.discount_amount) : '—' %></td>
-          <td class="num"><strong style="font-weight:500"><%= egp(o.grand_total) %></strong></td>
-          <td class="small"><%= PAYMENT_LABEL[o.payment.method] %><br><%- pill(o.payment.status) %></td>
-          <td><%- pill(o.shown_status) %></td>
-        </tr>
-        <% }) %>
-      </tbody>
-    </table>
-  </div>
-</section>
-<% } %>
+    <div class="table-wrap">
+      <table class="data tight">
+        <caption class="sr-only">Maker parcels in order <%= o.order_number %></caption>
+        <thead><tr><th scope="col">Maker</th><th scope="col">To maker</th><th scope="col">+ Aseel fee</th><th scope="col">Buyer paid</th><th scope="col">Delivery</th><th scope="col">Payout</th></tr></thead>
+        <tbody>
+          <% o.parcels.forEach((p) => { const m = p.payout; %>
+          <tr>
+            <th scope="row"><%= p.maker_name %></th>
+            <td><%= egp(p.maker_total) %></td>
+            <td class="fee-text">+ <%= egp(p.service_fee_total) %></td>
+            <td><%= egp(p.buyer_total) %></td>
+            <td><%- pill(p.status) %><% if (p.tracking_number) { %> <span class="small muted"><%= p.courier %> · <%= p.tracking_number %></span><% } %></td>
+            <td>
+              <% if (p.status === 'shipped') { %>
+              <form method="post" action="/admin/vendor-orders/<%= p.id %>/deliver" class="inline-form" data-confirm="Mark the parcel of <%= p.maker_name %> (<%= o.order_number %>) as delivered?"><button class="btn sm line">Mark delivered<span class="sr-only"> <%= o.order_number %> from <%= p.maker_name %></span></button></form>
+              <% } else if (m && !m.paid_at && m.eligible) { %>
+              <form method="post" action="/admin/payouts/<%= m.id %>/paid" class="inline-form"><button class="btn sm">Mark <%= money2(m.net_amount) %> paid<span class="sr-only"> to <%= p.maker_name %></span></button></form>
+              <% } else if (m && !m.paid_at) { %><span class="small muted"><%= money2(m.net_amount) %> · from <%= date(m.payout_date, { day: 'numeric', month: 'short' }) %></span>
+              <% } else if (m) { %><span class="small muted"><%= money2(m.net_amount) %> · paid <%= date(m.paid_at, { day: 'numeric', month: 'short' }) %></span>
+              <% } else { %>—<% } %>
+              <% if (m && m.installment_deduction) { %><br><span class="small muted"><%= money2(m.installment_deduction) %> funding installment collected</span><% } %>
+            </td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </article>
+  <% }) %>
+</div>

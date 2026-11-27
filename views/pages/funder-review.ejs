@@ -1,52 +1,63 @@
-<%# Application review — UC-34 (request, voice description, feasibility study, track record, the funder's return),
-    UC-35 (approve the full amount / ask for more information / reject, with a note), UC-36 (confirm the transfer, BR-07). %>
-<div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">Application <%= r.request_number %></span><h1 class="hf" style="font-size:36px"><%= r.purpose %></h1>
-    <span class="muted"><%= r.maker_name %> · <%= MAKER_TYPE_LABEL[r.maker_type] %> · <%= r.maker_craft %> · <%= r.maker_city %></span></div>
-  <%- pill(r.status) %>
-</div>
+<%# Application review (Final Design pp. 39–40) — UC-34 (request, voice description, documents, mini feasibility study, track record,
+    the funder's return), UC-35 (approve the full amount / request more information / reject, with a note), UC-36 (confirm the transfer, BR-07). %>
+<%
+  const pct = Math.round(R.RETURN_RATE * 100) + '%';
+  const share = r.monthly_sales_expected ? Math.round(r.installment_amount / r.monthly_sales_expected * 100) : null;
+  const plan = plural(r.repayment_months, 'monthly installment') + ' of ' + egp(r.installment_amount) + (r.repayment_months > 1 && r.plan.last !== r.installment_amount ? ' (the last ' + money2(r.plan.last) + ')' : '');
+%>
 <p><a href="/funder" class="small">← Back to applications</a></p>
+<div class="portal-head" style="align-items:center">
+  <div class="row" style="gap:14px;align-items:center">
+    <%- avatar(52) %>
+    <div class="stack gap-6"><h1 class="hf" style="font-size:34px"><%= r.maker_name %></h1>
+      <span class="small muted">Application #<%= r.request_number %> · <%= r.maker_craft %> · <%= r.maker_city %> · <%= MAKER_TYPE_LABEL[r.maker_type] %></span></div>
+  </div>
+  <%- r.status === 'approved' ? pill('approved', 'Funded') : pill(r.status) %>
+</div>
 
 <div class="checkout-grid">
   <div class="stack gap-18">
-    <section class="card stack gap-10" aria-labelledby="req-title">
-      <h2 id="req-title" class="hf" style="font-size:22px">The request</h2>
-      <p><%= r.description %></p>
+    <section class="card stack gap-14" aria-labelledby="req-title">
+      <h2 id="req-title" class="hf" style="font-size:20px">Request</h2>
+      <div class="g3" style="gap:14px">
+        <div class="stack"><span class="small muted">Amount</span><span class="hf" style="font-size:22px"><%= egp(r.amount) %></span></div>
+        <div class="stack"><span class="small muted">Purpose</span><span><%= r.purpose %></span></div>
+        <div class="stack"><span class="small muted">Repayment period</span><span><%= plural(r.repayment_months, 'month') %></span></div>
+      </div>
+      <blockquote class="quote">“<%= r.description %>”</blockquote>
       <% if (r.voice_note_url) { %>
-      <div class="stack gap-6"><span class="small strong">Voice description by <%= r.maker_name %></span><audio controls preload="none" src="<%= r.voice_note_url %>" aria-label="Voice description by <%= r.maker_name %>"></audio></div>
+      <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><span class="small">Voice description</span>
+        <audio controls preload="none" src="<%= r.voice_note_url %>" aria-label="Voice description by <%= r.maker_name %>"></audio></div>
       <% } %>
       <% if (r.documents.length) { %>
-      <div class="stack gap-6"><span class="small strong">Supporting documents</span>
-        <ul class="plain-list small"><% r.documents.forEach((d) => { %><li><a href="<%= d.file_url %>" target="_blank" rel="noopener"><%= d.file_name %> <span class="sr-only">(opens in a new tab)</span></a></li><% }) %></ul></div>
+      <ul class="plain-list row-wrap" aria-label="Supporting documents">
+        <% r.documents.forEach((d) => { %><li><a class="chip" href="<%= d.file_url %>" target="_blank" rel="noopener"><%= d.file_name %><span class="sr-only"> (opens in a new tab)</span></a></li><% }) %>
+      </ul>
       <% } %>
-      <span class="small muted">Sent <%= date(r.submitted_at) %></span>
     </section>
 
     <section class="card stack gap-10" aria-labelledby="feas-title">
-      <h2 id="feas-title" class="hf" style="font-size:22px">Mini feasibility study</h2>
-      <table class="spec">
-        <caption class="sr-only">Feasibility study</caption>
-        <tr><th scope="row">Cost breakdown</th><td><%= r.cost_breakdown %></td></tr>
-        <tr><th scope="row">Monthly sales today</th><td><%= egp(r.monthly_sales_now) %></td></tr>
-        <tr><th scope="row">Expected monthly sales</th><td><%= egp(r.monthly_sales_expected) %> <span class="small muted">(<%= r.monthly_sales_now ? '+' + Math.round((r.monthly_sales_expected / r.monthly_sales_now - 1) * 100) + '%' : 'new' %>)</span></td></tr>
-        <tr><th scope="row">Expected margin</th><td><%= percent(r.expected_margin) %> → about <%= egp(r.monthly_sales_expected * r.expected_margin) %> profit a month</td></tr>
-        <tr><th scope="row">Monthly installment</th><td><%= egp(r.installment_amount) %> <span class="small muted">(<%= r.monthly_sales_expected * r.expected_margin ? Math.round(r.installment_amount / (r.monthly_sales_expected * r.expected_margin) * 100) + '% of the expected monthly profit' : '' %>)</span></td></tr>
-      </table>
+      <h2 id="feas-title" class="hf" style="font-size:20px">Mini feasibility study</h2>
+      <div class="kv"><span>Cost breakdown</span><span><%= r.cost_breakdown %></span></div>
+      <div class="kv"><span>Monthly sales now → expected (all channels)</span><span><%= egp(r.monthly_sales_now) %> → <%= egp(r.monthly_sales_expected) %></span></div>
+      <div class="kv"><span>Expected profit margin</span><span><%= percent(r.expected_margin) %></span></div>
+      <div class="kv"><span>Monthly installment</span><span><%= egp(r.installment_amount) %><%= share !== null ? ' (about ' + share + '% of expected monthly sales)' : '' %></span></div>
+      <div class="kv"><span>Repayment period</span><span><%= plural(r.repayment_months, 'month') %></span></div>
     </section>
 
-    <section class="card stack gap-10" aria-labelledby="rec-title">
-      <h2 id="rec-title" class="hf" style="font-size:22px">Track record on Aseel</h2>
-      <div class="g3">
-        <div class="stat"><span class="l">On Aseel since</span><span class="v" style="font-size:22px"><%= date(record.member_since, { month: 'short', year: 'numeric' }) %></span></div>
-        <div class="stat"><span class="l">Parcels delivered</span><span class="v" style="font-size:22px"><%= record.parcels_delivered %></span><span class="s"><%= egp(record.sales_total) %> at the maker's prices</span></div>
-        <div class="stat"><span class="l">Buyer rating</span><span class="v" style="font-size:22px"><%= record.rating.n ? record.rating.avg.toFixed(1) + ' / 5' : '—' %></span><span class="s"><%= plural(record.rating.n, 'review') %></span></div>
+    <section class="card stack gap-14" aria-labelledby="rec-title">
+      <h2 id="rec-title" class="hf" style="font-size:20px">Track record on Aseel</h2>
+      <div class="g4" style="gap:12px">
+        <div class="stat paper-stat"><span class="l">Products listed</span><span class="v" style="font-size:22px"><%= record.products_listed %></span></div>
+        <div class="stat paper-stat"><span class="l">Orders completed</span><span class="v" style="font-size:22px"><%= record.parcels_delivered %></span></div>
+        <div class="stat paper-stat"><span class="l">Buyer rating</span><span class="v" style="font-size:22px"><%= record.rating.n ? record.rating.avg.toFixed(1) + ' / 5' : '—' %></span></div>
+        <div class="stat paper-stat"><span class="l">Member since</span><span class="v" style="font-size:22px"><%= date(record.member_since, { month: 'short', year: 'numeric' }) %></span></div>
       </div>
-      <p class="small"><%= record.products_listed %> pieces listed · <%= plural(record.fundings_repaid, 'funding') %> fully repaid · <%= plural(record.late_installments, 'late installment') %> now</p>
     </section>
 
     <% if (r.decision_note || r.maker_reply) { %>
     <section class="card stack gap-10" aria-labelledby="qa-title">
-      <h2 id="qa-title" class="hf" style="font-size:22px">Questions and answers</h2>
+      <h2 id="qa-title" class="hf" style="font-size:20px">Questions and answers</h2>
       <% if (r.decision_note && r.status !== 'rejected') { %><p class="small"><strong style="font-weight:500">Funder's note:</strong> <%= r.decision_note %></p><% } %>
       <% if (r.maker_reply) { %><p class="small"><strong style="font-weight:500"><%= r.maker_name %>'s answer:</strong> <%= r.maker_reply %></p><% } %>
       <% if (r.status === 'info_requested') { %><p class="small muted">Waiting for the maker's answer. The application returns to the list when they reply.</p><% } %>
@@ -55,39 +66,36 @@
 
     <% if (r.installments.length) { %>
     <section class="card stack gap-10" aria-labelledby="inst-title">
-      <h2 id="inst-title" class="hf" style="font-size:22px">Installments</h2>
+      <h2 id="inst-title" class="hf" style="font-size:20px">Installments</h2>
       <%- include('../partials/installments', { r }) %>
     </section>
     <% } %>
   </div>
 
   <div class="stack gap-14 summary-col">
-    <section class="card stack gap-10" aria-labelledby="ret-title">
-      <h2 id="ret-title" class="hf" style="font-size:22px">Your return</h2>
+    <section class="dark-box stack gap-10" aria-labelledby="ret-title">
+      <h2 id="ret-title" class="eyebrow eyebrow-light">Your return</h2>
       <div class="kv"><span>You fund</span><span><%= egp(r.amount) %></span></div>
-      <div class="kv"><span>Fixed return (<%= Math.round(R.RETURN_RATE * 100) %>%)</span><span>+ <%= money2(r.plan.profit) %></span></div>
-      <div class="kv total"><span>Repaid to you</span><span><%= money2(r.total_repayable) %></span></div>
-      <p class="small muted"><%= r.repayment_months %> installments: <%= r.repayment_months > 1 ? (r.repayment_months - 1) + ' × ' + egp(r.installment_amount) + ' and a last one of ' : '' %><%= money2(r.plan.last) %>.</p>
-      <%- include('../partials/funding-steps', { r }) %>
+      <div class="kv"><span>Fixed return (<%= pct %>)</span><span>+ <%= money2(r.plan.profit) %></span></div>
+      <div class="kv total"><span>Total repaid to you</span><span class="hf" style="font-size:22px"><%= money2(r.total_repayable) %></span></div>
+      <p class="small" style="color:#CFC3B2"><%= plan %>, starting one month after the transfer, collected from the maker's sales on Aseel.</p>
     </section>
 
     <% if (r.status === 'under_review') { %>
-    <form method="post" action="/funder/applications/<%= r.id %>/decision" class="card stack gap-14" aria-labelledby="dec-title">
-      <h2 id="dec-title" class="hf" style="font-size:22px">Your decision</h2>
-      <fieldset class="stack gap-10">
-        <legend class="sr-only">Decision</legend>
-        <label class="choice"><span class="stack gap-6"><span class="choice-title">Approve the full amount</span><span class="choice-hint">You fund <%= egp(r.amount) %> and then confirm the transfer.</span></span><input type="radio" name="decision" value="approve" required></label>
-        <label class="choice"><span class="stack gap-6"><span class="choice-title">Ask for more information</span><span class="choice-hint">Write your question below.</span></span><input type="radio" name="decision" value="info"></label>
-        <label class="choice"><span class="stack gap-6"><span class="choice-title">Reject</span><span class="choice-hint">The request is marked not funded.</span></span><input type="radio" name="decision" value="reject"></label>
-      </fieldset>
-      <label class="lbl"><span class="lbl-text">Note or question (optional; needed when asking for information)</span><textarea class="in" name="note" maxlength="1500" style="height:100px"></textarea></label>
-      <button class="btn">Send decision</button>
+    <form method="post" action="/funder/applications/<%= r.id %>/decision" class="dark-box stack gap-12" aria-labelledby="dec-title">
+      <h2 id="dec-title" class="hf" style="font-size:20px">Your decision</h2>
+      <label class="lbl" style="color:var(--cream)"><span class="lbl-text">Note to the maker (optional)</span>
+        <textarea class="in" name="note" maxlength="1500" style="height:90px" aria-describedby="note-hint"></textarea></label>
+      <span class="small" id="note-hint" style="color:#CFC3B2">Write your question here when you request more information.</span>
+      <button class="btn olive wide" name="decision" value="approve">Approve funding · <%= egp(r.amount) %></button>
+      <button class="btn line-light wide" name="decision" value="info">Request more information</button>
+      <button class="btn line-light wide" name="decision" value="reject" data-confirm="Reject application <%= r.request_number %>? The request is marked not funded.">Reject</button>
     </form>
     <% } else if (r.status === 'approved' && r.funder_id === user.id) { %>
-    <form method="post" action="/funder/applications/<%= r.id %>/disburse" class="card stack gap-10" id="transfer" data-confirm="Confirm that you transferred <%= egp(r.amount) %> to <%= r.maker_name %>?">
-      <h2 class="hf" style="font-size:22px">Confirm the transfer</h2>
-      <p class="small">Transfer <strong style="font-weight:500"><%= egp(r.amount) %></strong> to <%= r.maker_name %>, then confirm here. The first installment is due one month after today.</p>
-      <button class="btn">I transferred the money</button>
+    <form method="post" action="/funder/applications/<%= r.id %>/disburse" class="paper stack gap-10" id="transfer" aria-labelledby="tr-title" data-confirm="Confirm that you transferred <%= egp(r.amount) %> to <%= r.maker_name %>?">
+      <h2 id="tr-title" class="hf" style="font-size:20px">Transfer the funding</h2>
+      <p class="small">Transfer <%= egp(r.amount) %> to the maker, then confirm here. The repayment schedule is created automatically.</p>
+      <button class="btn wide">I have transferred <%= egp(r.amount) %></button>
     </form>
     <% } %>
   </div>

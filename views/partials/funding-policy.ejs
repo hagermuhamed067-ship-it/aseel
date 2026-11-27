@@ -1,0 +1,13 @@
+<%# Funding policy (Final Design pp. 38, 41, 46) — BR-05 fixed return, UC-28 installments, BR-21 checked by Aseel, BR-07 one funder.
+    Expects `R` (lib/funding-rules). %>
+<% const pct = Math.round(R.RETURN_RATE * 100) + '%'; %>
+<section class="policy-box stack gap-10" aria-labelledby="policy-title">
+  <span class="eyebrow" style="font-size:11px">Funding policy</span>
+  <h2 id="policy-title" class="hf" style="font-size:20px">A fixed <%= pct %> return on every funded request.</h2>
+  <ul class="small">
+    <li>The maker repays the amount plus <%= pct %> in monthly installments over the period agreed in the application, starting one month after the money is transferred. Installments are rounded to the pound; the last one absorbs the difference.</li>
+    <li>Installments are collected from the maker's sales on Aseel.</li>
+    <li>Because repayments come from sales, a slow sales month can delay an installment.</li>
+    <li>Every project is checked by the Aseel team for feasibility before it is listed here. Each request is funded in full by one funder.</li>
+  </ul>
+</section>

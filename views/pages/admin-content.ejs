@@ -1,107 +1,113 @@
-<%# Content & revenue — UC-53 (Contact Us messages, mark read), UC-52 (promo codes: % or fixed, minimum order, end date, max uses,
-    first order only, on/off), UC-47 (incubator lessons: create, edit, publish, unpublish), UC-39 (revenue). %>
+<%# Content and revenue (Final Design p. 47) — UC-39 (service fees by month; Premium listings and Sponsorships not launched),
+    UC-52 (promo codes: % or fixed, minimum order, end date, max uses, first order only, on/off; paid from the fee, BR-11),
+    UC-53 (Contact Us messages: reply, mark read), UC-47 (incubator lessons: create, edit, publish, unpublish). %>
 <%
   const pe = (k) => promoErrors[k] ? 'aria-invalid="true" aria-describedby="perr-' + k + '"' : '';
   const le = (k) => lessonErrors[k] ? 'aria-invalid="true" aria-describedby="lerr-' + k + '"' : '';
+  const monthName = (m, opts) => date(m + '-01', opts || { month: 'long', year: 'numeric' });
+  const rates = percent(feeRates.artisan) + ' / ' + percent(feeRates.person_of_determination);
 %>
 <div class="portal-head">
-  <div class="stack gap-6"><span class="eyebrow">Content &amp; revenue</span><h1 class="hf" style="font-size:40px">Content and revenue</h1></div>
+  <div class="stack gap-6"><span class="eyebrow">Admin panel</span><h1 class="hf" style="font-size:40px">Content and revenue</h1></div>
 </div>
 
-<nav class="row-wrap" aria-label="Sections">
-  <% tabs.forEach((t) => { const on = t.key === tab; %>
-  <a class="chip chip-link<%= on ? ' on' : '' %>" href="/admin/content?tab=<%= t.key %>" <%- on ? 'aria-current="page"' : '' %>><%= t.label %><%= t.n ? ' (' + t.n + ' new)' : '' %></a>
-  <% }) %>
-</nav>
-
-<% if (tab === 'messages') { %>
-<section class="stack gap-14" aria-labelledby="msg-title">
-  <h2 id="msg-title" class="hf" style="font-size:24px">Contact Us messages</h2>
-  <% if (!messages.length) { %><div class="note">No messages.</div><% } %>
-  <% messages.forEach((m) => { %>
-  <article class="card stack gap-10<%= m.status === 'new' ? ' is-new' : '' %>" aria-labelledby="m-<%= m.id %>">
-    <div class="order-card-head">
-      <div class="stack gap-6"><h3 id="m-<%= m.id %>" class="hf" style="font-size:18px"><%= m.name %></h3>
-        <span class="small muted"><a href="mailto:<%= m.email %>"><%= m.email %></a> · <%= dateTime(m.created_at) %><%= m.user_id ? ' · registered user' : '' %></span></div>
-      <%- pill(m.status) %>
-    </div>
-    <div class="message-text"><% m.message.split('\n').forEach((line) => { const photo = line.match(/^Photo: (\/uploads\/\S+)$/); %>
-      <% if (photo) { %><p>Photo: <a href="<%= photo[1] %>" target="_blank" rel="noopener">open the photo <span class="sr-only">(new tab)</span></a></p><% } else { %><p><%= line %></p><% } %>
-    <% }) %></div>
-    <% if (m.status === 'new') { %><form method="post" action="/admin/messages/<%= m.id %>/read" class="inline-form"><button class="btn sm line">Mark as read<span class="sr-only"> (message from <%= m.name %>)</span></button></form><% } %>
-  </article>
-  <% }) %>
+<section class="stats stats-3" aria-label="Revenue streams">
+  <div class="stat dark"><span class="l">Service fees · <%= monthName(current.month) %></span><span class="v"><%= egp(current.fees_earned) %></span><span class="s"><%= rates %> added on top of maker prices</span></div>
+  <div class="stat placeholder-stat"><span class="l">Premium listings</span><span class="v" style="font-size:20px">Not launched</span><span class="s">Planned revenue stream</span></div>
+  <div class="stat placeholder-stat"><span class="l">Sponsorships</span><span class="v" style="font-size:20px">Not launched</span><span class="s">Planned revenue stream</span></div>
 </section>
-<% } %>
 
-<% if (tab === 'promos') { %>
-<section class="stack gap-14" aria-labelledby="promo-title">
-  <h2 id="promo-title" class="hf" style="font-size:24px">Promo codes</h2>
-  <p class="small muted">A discount is paid from Aseel's service fee and is never more than the fees in the order. Each code can be used once per buyer.</p>
-  <div class="table-wrap card" style="padding:0">
+<section class="stack gap-10" aria-labelledby="rev-title" id="revenue">
+  <h2 id="rev-title" class="hf" style="font-size:22px">Service fees by month</h2>
+  <p class="small muted">Total sales = items incl. service fees, after promo discounts. Shipping fees are collected by Aseel and paid to the couriers, so they are not revenue.</p>
+  <div class="table-wrap">
+    <table class="data tight">
+      <caption class="sr-only">Service fees by month</caption>
+      <thead><tr><th scope="col">Month</th><th scope="col">Total sales</th><th scope="col">Paid to makers</th><th scope="col">Promo discounts</th><th scope="col">Service fees (net)</th></tr></thead>
+      <tbody>
+        <% revenue.forEach((m) => { %>
+        <tr><th scope="row"><%= monthName(m.month, { month: 'long' }) %></th><td><%= egp(m.total_sales) %></td><td><%= egp(m.makers_total) %></td><td><%= m.discounts ? '− ' + egp(m.discounts) : '—' %></td><td><%= egp(m.fees_earned) %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="stack gap-10" aria-labelledby="promo-title" id="promos">
+  <h2 id="promo-title" class="hf" style="font-size:22px">Promo codes</h2>
+  <p class="small muted">The discount is paid from Aseel's service fee and can never be larger than the fees in the order, so makers always receive their full price.</p>
+  <div class="table-wrap">
     <table class="data">
       <caption class="sr-only">Promo codes</caption>
-      <thead><tr><th scope="col">Code</th><th scope="col">Discount</th><th scope="col" class="num">Min. order</th><th scope="col">Ends</th><th scope="col" class="num">Used</th><th scope="col">First order only</th><th scope="col">On / off</th></tr></thead>
+      <thead><tr><th scope="col">Code</th><th scope="col">Discount</th><th scope="col">Minimum order</th><th scope="col">Used</th><th scope="col">Ends</th><th scope="col">Status</th><th scope="col"><span class="sr-only">On / off</span></th></tr></thead>
       <tbody>
         <% promos.forEach((c) => { const ended = c.ends_at && new Date(c.ends_at) < new Date(); %>
         <tr>
-          <th scope="row"><%= c.code %><br><span class="small muted"><%= c.description || '' %></span></th>
-          <td><%= c.percent_off ? c.percent_off + '%' : egp(c.amount_off) %></td>
-          <td class="num"><%= egp(c.min_order) %></td>
-          <td><%= c.ends_at ? date(c.ends_at) : 'No end' %><% if (ended) { %><br><%- pill('failed', 'Ended') %><% } %></td>
-          <td class="num"><%= c.used_count %><%= c.max_uses ? ' / ' + c.max_uses : '' %></td>
-          <td><%= c.first_order_only ? 'Yes' : 'No' %></td>
-          <td><form method="post" action="/admin/promo-codes/<%= c.id %>/toggle" class="inline-form">
-            <button class="btn sm<%= c.is_active ? '' : ' line' %>" aria-pressed="<%= c.is_active %>"><%= c.is_active ? 'On' : 'Off' %><span class="sr-only"> — <%= c.code %>, press to turn <%= c.is_active ? 'off' : 'on' %></span></button></form></td>
+          <th scope="row"><%= c.code %><% if (c.first_order_only) { %> <span class="small muted">First order only</span><% } %><% if (c.description) { %><br><span class="small muted"><%= c.description %></span><% } %></th>
+          <td><%= c.percent_off ? Number(c.percent_off) + '%' : egp(c.amount_off) %></td>
+          <td><%= Number(c.min_order) ? egp(c.min_order) : '—' %></td>
+          <td><%= c.used_count %><%= c.max_uses ? ' of ' + c.max_uses : '' %></td>
+          <td><%= c.ends_at ? date(c.ends_at) : '—' %></td>
+          <td><%- ended ? pill('archived', 'Ended') : c.is_active ? pill('active') : pill('draft', 'Off') %></td>
+          <td><form method="post" action="/admin/promo-codes/<%= c.id %>/toggle" class="inline-form"><button class="btn sm line"><%= c.is_active ? 'Turn off' : 'Turn on' %><span class="sr-only"> <%= c.code %></span></button></form></td>
         </tr>
         <% }) %>
       </tbody>
     </table>
   </div>
 
-  <form method="post" action="/admin/promo-codes" class="card stack gap-14" novalidate aria-labelledby="new-promo-title">
-    <h3 id="new-promo-title" class="hf" style="font-size:20px">New promo code</h3>
-    <% if (Object.keys(promoErrors).length) { %><div class="form-alert" role="alert"><strong>Please check the fields marked below.</strong></div><% } %>
-    <div class="g3" style="gap:14px">
-      <label class="lbl"><span class="lbl-text">Code</span><input class="in" name="code" value="<%= promoForm.code %>" maxlength="20" style="text-transform:uppercase" <%- pe('code') %>>
-        <% if (promoErrors.code) { %><span class="field-error" id="perr-code"><%= promoErrors.code %></span><% } %></label>
-      <fieldset class="lbl"><legend class="lbl-text">Type</legend>
-        <div class="row"><label class="check"><input type="radio" name="kind" value="percent" <%= promoForm.kind === 'percent' ? 'checked' : '' %>>Percentage</label>
-          <label class="check"><input type="radio" name="kind" value="amount" <%= promoForm.kind === 'amount' ? 'checked' : '' %>>Fixed amount (EGP)</label></div></fieldset>
-      <label class="lbl"><span class="lbl-text">Value</span><input class="in" type="number" min="1" step="1" name="value" value="<%= promoForm.value %>" <%- pe('value') %>>
-        <% if (promoErrors.value) { %><span class="field-error" id="perr-value"><%= promoErrors.value %></span><% } %></label>
-      <label class="lbl"><span class="lbl-text">Minimum order (EGP)</span><input class="in" type="number" min="0" step="1" name="min_order" value="<%= promoForm.min_order %>" <%- pe('min_order') %>>
-        <% if (promoErrors.min_order) { %><span class="field-error" id="perr-min_order"><%= promoErrors.min_order %></span><% } %></label>
-      <label class="lbl"><span class="lbl-text">End date (optional)</span><input class="in" type="date" name="ends_at" value="<%= promoForm.ends_at %>" <%- pe('ends_at') %>>
-        <% if (promoErrors.ends_at) { %><span class="field-error" id="perr-ends_at"><%= promoErrors.ends_at %></span><% } %></label>
-      <label class="lbl"><span class="lbl-text">Maximum uses (optional)</span><input class="in" type="number" min="1" step="1" name="max_uses" value="<%= promoForm.max_uses %>" <%- pe('max_uses') %>>
-        <% if (promoErrors.max_uses) { %><span class="field-error" id="perr-max_uses"><%= promoErrors.max_uses %></span><% } %></label>
-    </div>
-    <label class="lbl"><span class="lbl-text">Description shown to buyers</span><input class="in" name="description" value="<%= promoForm.description %>" maxlength="140"></label>
-    <label class="check"><input type="checkbox" name="first_order_only" value="1" <%= promoForm.first_order_only ? 'checked' : '' %>>For the buyer's first order only</label>
-    <button class="btn" style="align-self:flex-start">Create code</button>
+  <form method="post" action="/admin/promo-codes" class="card promo-form" novalidate aria-label="Add a promo code">
+    <% if (Object.keys(promoErrors).length) { %><div class="form-alert" role="alert" style="grid-column:1/-1"><strong>Please check the fields marked below.</strong></div><% } %>
+    <label class="lbl"><span class="lbl-text">Code</span><input class="in" name="code" value="<%= promoForm.code %>" maxlength="20" placeholder="EID15" style="text-transform:uppercase" <%- pe('code') %>>
+      <% if (promoErrors.code) { %><span class="field-error" id="perr-code"><%= promoErrors.code %></span><% } %></label>
+    <label class="lbl"><span class="lbl-text">Type</span><select class="in" name="kind"><option value="percent" <%= promoForm.kind === 'percent' ? 'selected' : '' %>>% off</option><option value="amount" <%= promoForm.kind === 'amount' ? 'selected' : '' %>>EGP off</option></select></label>
+    <label class="lbl"><span class="lbl-text">Value</span><input class="in" type="number" min="1" step="1" name="value" value="<%= promoForm.value %>" <%- pe('value') %>>
+      <% if (promoErrors.value) { %><span class="field-error" id="perr-value"><%= promoErrors.value %></span><% } %></label>
+    <label class="lbl"><span class="lbl-text">Minimum order</span><input class="in" type="number" min="0" step="1" name="min_order" value="<%= promoForm.min_order %>" <%- pe('min_order') %>>
+      <% if (promoErrors.min_order) { %><span class="field-error" id="perr-min_order"><%= promoErrors.min_order %></span><% } %></label>
+    <label class="lbl"><span class="lbl-text">Ends on</span><input class="in" type="date" name="ends_at" value="<%= promoForm.ends_at %>" <%- pe('ends_at') %>>
+      <% if (promoErrors.ends_at) { %><span class="field-error" id="perr-ends_at"><%= promoErrors.ends_at %></span><% } %></label>
+    <label class="lbl"><span class="lbl-text">Max uses</span><input class="in" type="number" min="1" step="1" name="max_uses" value="<%= promoForm.max_uses %>" <%- pe('max_uses') %>>
+      <% if (promoErrors.max_uses) { %><span class="field-error" id="perr-max_uses"><%= promoErrors.max_uses %></span><% } %></label>
+    <label class="check" style="grid-column:1/-1"><input type="checkbox" name="first_order_only" value="1" <%= promoForm.first_order_only ? 'checked' : '' %>><span>First order only <span class="small muted">(every code is already limited to once per buyer)</span></span></label>
+    <label class="lbl" style="grid-column:1/-2"><span class="lbl-text">Description</span><input class="in" name="description" value="<%= promoForm.description %>" maxlength="140" placeholder="Shown to the admin only"></label>
+    <button class="btn md" style="align-self:end">Add code</button>
   </form>
 </section>
-<% } %>
 
-<% if (tab === 'lessons') { %>
-<section class="stack gap-14" aria-labelledby="les-title">
-  <h2 id="les-title" class="hf" style="font-size:24px">Incubator lessons</h2>
-  <div class="table-wrap card" style="padding:0">
+<section class="stack gap-10" aria-labelledby="msg-title" id="messages">
+  <h2 id="msg-title" class="hf" style="font-size:22px">Contact Us messages</h2>
+  <% if (!messages.length) { %><p class="note small">No messages.</p><% } %>
+  <% messages.forEach((m) => { %>
+  <article class="card stack gap-10<%= m.status === 'new' ? ' is-new' : '' %>" aria-labelledby="m-<%= m.id %>">
+    <div class="order-card-head">
+      <h3 id="m-<%= m.id %>" class="small" style="font-weight:500"><%= m.name %> · <%= m.email %> · <%= date(m.created_at) %><%= m.user_id ? ' · registered user' : '' %></h3>
+      <%- pill(m.status) %>
+    </div>
+    <div class="message-text"><% m.message.split('\n').forEach((line) => { const photo = line.match(/^Photo: (\/uploads\/\S+)$/); %>
+      <% if (photo) { %><p>Photo: <a href="<%= photo[1] %>" target="_blank" rel="noopener">open the photo <span class="sr-only">(new tab)</span></a></p><% } else { %><p><%= line %></p><% } %>
+    <% }) %></div>
+    <div class="row" style="gap:8px">
+      <a class="btn sm" href="mailto:<%= m.email %>?subject=<%= encodeURIComponent('Re: your message to Aseel') %>">Reply<span class="sr-only"> to <%= m.name %></span></a>
+      <% if (m.status === 'new') { %><form method="post" action="/admin/messages/<%= m.id %>/read" class="inline-form"><button class="btn sm line">Mark as read<span class="sr-only"> (message from <%= m.name %>)</span></button></form><% } %>
+    </div>
+  </article>
+  <% }) %>
+</section>
+
+<section class="stack gap-10" aria-labelledby="les-title" id="lessons">
+  <div class="section-head" style="align-items:center"><h2 id="les-title" class="hf" style="font-size:22px">Incubator lessons</h2><a class="btn sm" href="/admin/content#lesson-form">+ New lesson</a></div>
+  <div class="table-wrap">
     <table class="data">
       <caption class="sr-only">Lessons</caption>
-      <thead><tr><th scope="col">Lesson</th><th scope="col">Topic</th><th scope="col">Type</th><th scope="col" class="num">Learners</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Title</th><th scope="col">Topic</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
         <% lessons.forEach((l) => { %>
         <tr>
-          <th scope="row"><%= l.title %><%= l.is_featured ? ' · Featured' : '' %><br><span class="small muted"><%= l.summary || '' %></span></th>
-          <td><%= TOPIC_LABEL[l.topic] %></td><td><%= l.lesson_type === 'video' ? 'Video' : 'Article' %><%= l.duration_minutes ? ' · ' + l.duration_minutes + ' min' : '' %></td>
-          <td class="num"><%= l.learners %></td><td><%- pill(l.status) %></td>
-          <td><div class="row" style="gap:6px;justify-content:flex-end">
-            <a class="btn sm line" href="/admin/content?tab=lessons&lesson=<%= l.id %>#lesson-form">Edit<span class="sr-only"> <%= l.title %></span></a>
-            <form method="post" action="/admin/lessons/<%= l.id %>/status" class="inline-form"><input type="hidden" name="status" value="<%= l.status === 'published' ? 'draft' : 'published' %>">
-              <button class="btn sm<%= l.status === 'published' ? ' line' : '' %>"><%= l.status === 'published' ? 'Unpublish' : 'Publish' %><span class="sr-only"> <%= l.title %></span></button></form>
-          </div></td>
+          <th scope="row"><a href="/admin/content?lesson=<%= l.id %>#lesson-form"><%= l.title %></a><%= l.is_featured ? ' · Featured' : '' %></th>
+          <td><%= TOPIC_LABEL[l.topic] %></td><td><%= l.lesson_type === 'video' ? 'Video' : 'Article' %></td><td><%- pill(l.status) %></td>
+          <td><form method="post" action="/admin/lessons/<%= l.id %>/status" class="inline-form"><input type="hidden" name="status" value="<%= l.status === 'published' ? 'draft' : 'published' %>">
+            <button class="btn sm<%= l.status === 'published' ? ' line' : '' %>"><%= l.status === 'published' ? 'Unpublish' : 'Publish' %><span class="sr-only"> <%= l.title %></span></button></form></td>
         </tr>
         <% }) %>
       </tbody>
@@ -110,57 +116,29 @@
 
   <form method="post" action="/admin/lessons<%= editing ? '/' + editing.id : '' %>" class="card stack gap-14" id="lesson-form" novalidate aria-labelledby="lf-title">
     <div class="order-card-head"><h3 id="lf-title" class="hf" style="font-size:20px"><%= editing ? 'Edit: ' + editing.title : 'New lesson' %></h3>
-      <% if (editing) { %><a href="/admin/content?tab=lessons" class="small">Cancel editing</a><% } %></div>
+      <% if (editing) { %><a href="/admin/content#lessons" class="small">Cancel editing</a><% } %></div>
     <% if (Object.keys(lessonErrors).length) { %><div class="form-alert" role="alert"><strong>Please check the fields marked below.</strong></div><% } %>
-    <label class="lbl"><span class="lbl-text">Title</span><input class="in" name="title" value="<%= lessonForm.title %>" maxlength="140" <%- le('title') %>>
-      <% if (lessonErrors.title) { %><span class="field-error" id="lerr-title"><%= lessonErrors.title %></span><% } %></label>
-    <label class="lbl"><span class="lbl-text">Summary</span><input class="in" name="summary" value="<%= lessonForm.summary %>" maxlength="240"></label>
-    <div class="g3" style="gap:14px">
-      <label class="lbl"><span class="lbl-text">Topic</span><select class="in" name="topic" <%- le('topic') %>><option value="">Choose…</option>
-        <% topics.forEach((t) => { %><option value="<%= t %>" <%= lessonForm.topic === t ? 'selected' : '' %>><%= TOPIC_LABEL[t] %></option><% }) %></select>
+    <div class="g4" style="gap:14px">
+      <label class="lbl" style="grid-column:span 1"><span class="lbl-text">Title</span><input class="in" name="title" value="<%= lessonForm.title %>" maxlength="140" <%- le('title') %>>
+        <% if (lessonErrors.title) { %><span class="field-error" id="lerr-title"><%= lessonErrors.title %></span><% } %></label>
+      <label class="lbl"><span class="lbl-text">Topic</span><select class="in" name="topic" <%- le('topic') %>>
+        <% topics.forEach((t) => { %><option value="<%= t %>" <%= (lessonForm.topic || topics[0]) === t ? 'selected' : '' %>><%= TOPIC_LABEL[t] %></option><% }) %></select>
         <% if (lessonErrors.topic) { %><span class="field-error" id="lerr-topic"><%= lessonErrors.topic %></span><% } %></label>
       <label class="lbl"><span class="lbl-text">Type</span><select class="in" name="lesson_type" <%- le('lesson_type') %>>
         <% types.forEach((t) => { %><option value="<%= t %>" <%= lessonForm.lesson_type === t ? 'selected' : '' %>><%= t === 'video' ? 'Video' : 'Article' %></option><% }) %></select>
         <% if (lessonErrors.lesson_type) { %><span class="field-error" id="lerr-lesson_type"><%= lessonErrors.lesson_type %></span><% } %></label>
-      <label class="lbl"><span class="lbl-text">Duration (minutes)</span><input class="in" type="number" min="1" step="1" name="duration_minutes" value="<%= lessonForm.duration_minutes %>" <%- le('duration_minutes') %>>
+      <label class="lbl"><span class="lbl-text">Length (minutes)</span><input class="in" type="number" min="1" step="1" name="duration_minutes" value="<%= lessonForm.duration_minutes %>" <%- le('duration_minutes') %>>
         <% if (lessonErrors.duration_minutes) { %><span class="field-error" id="lerr-duration_minutes"><%= lessonErrors.duration_minutes %></span><% } %></label>
     </div>
-    <label class="lbl"><span class="lbl-text">Video link (for video lessons)</span><input class="in" name="video_url" value="<%= lessonForm.video_url %>" <%- le('video_url') %>>
+    <label class="lbl"><span class="lbl-text">Summary</span><input class="in" name="summary" value="<%= lessonForm.summary %>" maxlength="240"></label>
+    <label class="lbl"><span class="lbl-text">Video link (for videos)</span><input class="in" name="video_url" value="<%= lessonForm.video_url %>" placeholder="https://" <%- le('video_url') %>>
       <% if (lessonErrors.video_url) { %><span class="field-error" id="lerr-video_url"><%= lessonErrors.video_url %></span><% } %></label>
-    <label class="lbl"><span class="lbl-text">Article text (for articles; optional notes for videos)</span><textarea class="in" name="content" style="height:160px" <%- le('content') %>><%= lessonForm.content %></textarea>
+    <label class="lbl"><span class="lbl-text">Article text (for articles)</span><textarea class="in" name="content" style="height:140px" <%- le('content') %>><%= lessonForm.content %></textarea>
       <% if (lessonErrors.content) { %><span class="field-error" id="lerr-content"><%= lessonErrors.content %></span><% } %></label>
-    <label class="lbl"><span class="lbl-text">Cover image link</span><input class="in" name="cover_image_url" value="<%= lessonForm.cover_image_url %>" placeholder="/img/site/inc1.jpg"></label>
-    <label class="check"><input type="checkbox" name="is_featured" value="1" <%= lessonForm.is_featured ? 'checked' : '' %>>Featured lesson (shown first)</label>
-    <button class="btn" style="align-self:flex-start"><%= editing ? 'Save changes' : 'Save as draft' %></button>
+    <% if (editing) { %>
+    <label class="lbl"><span class="lbl-text">Cover image link</span><input class="in" name="cover_image_url" value="<%= lessonForm.cover_image_url %>"></label>
+    <label class="check"><input type="checkbox" name="is_featured" value="1" <%= lessonForm.is_featured ? 'checked' : '' %>><span>Featured lesson (shown first)</span></label>
+    <% } %>
+    <button class="btn md" style="align-self:flex-start"><%= editing ? 'Save changes' : 'Save as draft' %></button>
   </form>
 </section>
-<% } %>
-
-<% if (tab === 'revenue') { %>
-<section class="stack gap-14" aria-labelledby="rev-title">
-  <h2 id="rev-title" class="hf" style="font-size:24px">Revenue</h2>
-  <section class="stats" aria-label="Revenue">
-    <div class="stat dark"><span class="l">Service fees earned</span><span class="v"><%= egp(o.fees_earned) %></span><span class="s">Fees on paid orders minus promo discounts</span></div>
-    <div class="stat"><span class="l">Promo discounts</span><span class="v"><%= egp(o.discounts) %></span><span class="s">Paid from Aseel's fee</span></div>
-    <div class="stat"><span class="l">Total sales</span><span class="v"><%= egp(o.total_sales) %></span><span class="s">Buyer prices, fee included</span></div>
-  </section>
-  <div class="table-wrap card" style="padding:0">
-    <table class="data">
-      <caption>Revenue streams</caption>
-      <thead><tr><th scope="col">Stream</th><th scope="col">Status</th><th scope="col" class="num">Amount</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Service fee (15% artisans &amp; productive families, 10% people of determination)</th><td><%- pill('active', 'Live') %></td><td class="num"><%= egp(o.fees_earned) %></td></tr>
-        <tr><th scope="row">Premium listings</th><td><%- pill('draft', 'Not launched — planned revenue stream') %></td><td class="num">—</td></tr>
-        <tr><th scope="row">Sponsorships</th><td><%- pill('draft', 'Not launched — planned revenue stream') %></td><td class="num">—</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <div class="table-wrap card" style="padding:0">
-    <table class="data">
-      <caption>By category</caption>
-      <thead><tr><th scope="col">Category</th><th scope="col" class="num">Pieces</th><th scope="col" class="num">Sales</th><th scope="col" class="num">Service fees</th></tr></thead>
-      <tbody><% o.by_category.forEach((c) => { %><tr><th scope="row"><%= c.name %></th><td class="num"><%= c.pieces %></td><td class="num"><%= egp(c.sales) %></td><td class="num"><%= egp(c.fees) %></td></tr><% }) %></tbody>
-    </table>
-  </div>
-</section>
-<% } %>

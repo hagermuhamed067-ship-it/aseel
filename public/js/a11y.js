@@ -308,6 +308,12 @@
     if (map[k]) { e.preventDefault(); map[k](); }
   });
 
+  // Filters (period, search options) reload the page when changed; a button inside <noscript> covers no-JS use.
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.hasAttribute && el.hasAttribute('data-change-submit') && el.form) el.form.submit();
+  });
+
   // Forms with data-confirm ask before an action that cannot be undone (cancel, decline, reject …).
   document.addEventListener('submit', function (e) {
     var form = e.target;

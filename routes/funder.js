@@ -14,7 +14,7 @@ router.get('/funder', async (req, res) => {
   res.render('pages/funder-dashboard', Object.assign({}, PORTAL, {
     title: 'Funder dashboard', totals: await funding.funderTotals(req.user.id), applications: await funding.listedRequests(makerType),
     allListed: (await funding.listedRequests('')).length, makerType, makerTypes: MAKER_TYPES, R: funding.rules,
-    awaitingTransfer: (await funding.funderInvestments(req.user.id)).filter((r) => r.status === 'approved'),
+    investments: await funding.funderInvestments(req.user.id),
   }));
 });
 
@@ -50,7 +50,7 @@ router.post('/funder/applications/:id/disburse', async (req, res) => {
 
 router.get('/funder/investments', async (req, res) => {
   res.render('pages/funder-investments', Object.assign({}, PORTAL, {
-    title: 'My investments', totals: await funding.funderTotals(req.user.id), investments: await funding.funderInvestments(req.user.id), R: funding.rules,
+    title: 'My investments', investments: await funding.funderInvestments(req.user.id), R: funding.rules,
   }));
 });
 
