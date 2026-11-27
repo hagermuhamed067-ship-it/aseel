@@ -1,4 +1,4 @@
-﻿# Visual review against the Final Design (Aseel-Final-Design_1.pdf, 47 pages)
+# Visual review against the Final Design (Aseel-Final-Design_1.pdf, 47 pages)
 
 Compared on 2026-11-27, page by page, with the app running on the demo data. Data stays dynamic; only layout and wording follow the design.
 The October wireframes (`aseel-all-screens.svg`, `aseel-preview.png`) are older and are not used.
@@ -17,12 +17,12 @@ The October wireframes (`aseel-all-screens.svg`, `aseel-preview.png`) are older 
 - [x] Accessibility settings (p. 8): "Make Aseel work your way.", cards, voice-command chips, **Live preview** product card, "Apply settings" / "Reset to default".
 
 ## Phase 2 — Customer portal (pp. 19–27)
-- [ ] Buyer pages in a **Customer portal** with sidebar: Overview, Orders & tracking, Favorites, Cart, Shop, Exhibition, Accessibility; sidebar foot: A+ tools, avatar, name, role, Log out (no top bar).
-- [ ] Cart (p. 19): one list (Product | Quantity · Total, delete icon); Order summary with Subtotal, Ship to, Shipping (standard, 3–5 working days), promo + Remove code, fee note, Proceed to checkout, "Pay by card (Visa, Mastercard, Meeza), mobile wallet or Fawry".
-- [ ] Checkout (pp. 20, 22, 23): steps "1 · Cart — 2 · Shipping & payment — 3 · Confirmation"; prefilled address form with governorate select; shipping + payment methods as side-by-side tiles; "Your order" with thumbnails; "Place order · EGP …".
-- [ ] Card page (p. 21): centered "Secure card payment  EGP …", "Order #… · Visa, Mastercard or Meeza", "Pay later or cancel this order".
-- [ ] Overview (p. 25): "Welcome back, Name" + Continue shopping; tracking card for the latest active order (4 steps + parcel table); order history table; favorites.
-- [ ] Order details (p. 26) and thank-you (p. 27): Payment / Delivery badges, parcel cards with inline rating, Summary box, dark "Pay with Fawry" banner, Cancel box.
+- [x] Buyer pages in a **Customer portal** with sidebar: Overview, Orders & tracking, Favorites, Cart, Shop, Exhibition, Accessibility; sidebar foot: A+ tools, avatar, name, role, Log out (no top bar).
+- [x] Cart (p. 19): one list (Product | Quantity · Total, delete icon); Order summary with Subtotal, Ship to, Shipping (standard, 3–5 working days), promo + Remove code, fee note, Proceed to checkout, "Pay by card (Visa, Mastercard, Meeza), mobile wallet or Fawry".
+- [x] Checkout (pp. 20, 22, 23): steps "1 · Cart — 2 · Shipping & payment — 3 · Confirmation"; prefilled address form with governorate select; shipping + payment methods as side-by-side tiles; "Your order" with thumbnails; "Place order · EGP …".
+- [x] Card page (p. 21): centered "Secure card payment  EGP …", "Order #… · Visa, Mastercard or Meeza", "Pay later or cancel this order".
+- [x] Overview (p. 25): "Welcome back, Name" + Continue shopping; tracking card for the latest active order (4 steps + parcel table); order history table; favorites.
+- [x] Order details (p. 26) and thank-you (p. 27): Payment / Delivery badges, parcel cards with inline rating, Summary box, dark "Pay with Fawry" banner, Cancel box.
 
 ## Phase 3 — Artisan portal (pp. 28–37)
 - [ ] Sidebar like the design (ARTISAN PORTAL; tools, name, maker type · city, Log out at the foot).

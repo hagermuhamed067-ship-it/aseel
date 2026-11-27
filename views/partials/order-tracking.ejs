@@ -1,0 +1,43 @@
+<%# Tracking card of one order (Final Design p. 25): 4 steps worked out from the parcels (BR-14) and one row per maker parcel. Expects `o`. %>
+<%
+  const live = o.parcels.filter((p) => p.status !== 'cancelled');
+  const n = live.length;
+  const ready = live.filter((p) => ['preparing', 'shipped', 'delivered'].includes(p.status)).length;
+  const shipped = live.filter((p) => ['shipped', 'delivered'].includes(p.status)).length;
+  const delivered = live.filter((p) => p.status === 'delivered').length;
+  const eta = (shippingRates.find((r) => r.method === o.shipping_method) || {}).eta_text;
+  const steps = [
+    { label: 'Ordered', sub: date(o.placed_at, { day: 'numeric', month: 'short' }), done: true },
+    { label: 'Prepared by makers', sub: ready + ' of ' + n + ' parcel' + (n === 1 ? '' : 's') + ' ready', done: n > 0 && ready === n },
+    { label: 'Shipped', sub: shipped + ' of ' + n + ' parcel' + (n === 1 ? '' : 's'), done: n > 0 && shipped === n },
+    { label: 'Delivered', sub: delivered === n && n ? 'All delivered' : 'Expected in ' + eta, done: n > 0 && delivered === n },
+  ];
+  if (o.status === 'pending_payment') steps[0].sub = 'Awaiting payment';
+%>
+<section class="card stack gap-14" aria-labelledby="track-<%= o.order_number %>">
+  <div class="order-card-head">
+    <div class="stack gap-6">
+      <h2 id="track-<%= o.order_number %>" class="hf" style="font-size:22px">Tracking order <a href="/orders/<%= o.order_number %>" style="text-decoration:none">#<%= o.order_number %></a></h2>
+      <% if (n > 1) { %><p class="small">This order comes from <%= n %> makers, so it arrives in <%= n %> parcels, each with its own tracking number.</p><% } %>
+    </div>
+    <%- pill(o.shown_status) %>
+  </div>
+  <ol class="track" aria-label="Order progress">
+    <% steps.forEach((s) => { %>
+    <li class="<%= s.done ? 'done' : '' %>"><span class="dot" aria-hidden="true"><%- s.done ? icon('check', 12, 2.4) : '' %></span><span class="small strong"><%= s.label %></span><span class="small muted"><%= s.sub %></span></li>
+    <% }) %>
+  </ol>
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="sr-only">Parcels of order <%= o.order_number %></caption>
+      <thead><tr><th scope="col">Parcel from</th><th scope="col">Items</th><th scope="col">Status</th><th scope="col">Courier and tracking number</th></tr></thead>
+      <tbody>
+        <% o.parcels.forEach((p) => { %>
+        <tr><th scope="row"><%= p.maker_name %></th><td><%= p.items.map((i) => i.product_name + (i.quantity > 1 ? ' × ' + i.quantity : '')).join(', ') %></td>
+          <td><%- o.status === 'pending_payment' && p.status === 'new' ? pill('pending_payment', 'Waiting for payment') : pill(p.status) %></td>
+          <td><%= p.tracking_number ? p.courier + ' · ' + p.tracking_number : 'Not shipped yet' %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>

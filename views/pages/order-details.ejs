@@ -1,160 +1,135 @@
-<%# Order details — UC-17 (per-parcel tracking, BR-14), UC-16 / UC-54 (pay, Fawry code 48 h, BR-17), UC-55 (cancel before the
-    first parcel ships, BR-15), UC-56 (damaged piece within 48 h with a photo, BR-16), UC-51 (rate after delivery, BR-12). AD-6, SD-6. %>
-<% const o = order; const pay = o.payment; %>
-<main id="main" tabindex="-1" class="wrap page-top">
-  <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="/account">My orders</a></li><li aria-current="page">Order <%= o.order_number %></li></ol></nav>
-
-  <div class="title-row">
-    <div class="stack gap-10">
-      <h1>Order <%= o.order_number %></h1>
-      <p class="muted">Placed <%= dateTime(o.placed_at) %> · <%= plural(o.parcels.length, 'parcel') %> · <%= PAYMENT_LABEL[pay.method] %></p>
-    </div>
-    <div class="stack gap-6" style="align-items:flex-end"><span class="small muted">Order status</span><span style="transform:scale(1.15);transform-origin:right"><%- pill(o.shown_status) %></span></div>
+<%# Order details and "Thank you" (Final Design pp. 24, 26, 27) — UC-17 (each parcel with its status, courier and tracking number, BR-14),
+    UC-16 / UC-54 (pay, Fawry code valid 48 h, BR-17), UC-55 (cancel before the first parcel ships, BR-15),
+    UC-56 (damaged piece within 48 h with a photo, BR-16), UC-51 (rate a delivered piece once, BR-12). AD-6, SD-6. %>
+<%
+  const o = order;
+  const pay = o.payment;
+  const live = o.parcels.filter((p) => p.status !== 'cancelled');
+  const anyShipped = live.some((p) => ['shipped', 'delivered'].includes(p.status));
+  const delivery = o.status === 'cancelled' ? pill('cancelled') : !anyShipped ? pill('new', 'Not shipped yet') : pill(o.shown_status);
+  const payment = pay.status === 'pending' ? pill('pending_payment') : pay.status === 'succeeded' ? pill('paid') : pill(pay.status);
+  const methodText = { card: 'Card via Paymob', mobile_wallet: 'Mobile wallet via Paymob', fawry: 'Fawry' }[pay.method];
+%>
+<div class="portal-head">
+  <div class="stack gap-6">
+    <span class="eyebrow"><%= thankYou ? 'Thank you — your order was received' : 'Order details' %></span>
+    <h1 class="hf" style="font-size:40px">Order #<%= o.order_number %></h1>
+    <span class="small muted">Placed <%= date(o.placed_at) %> · <%= SHIPPING_LABEL[o.shipping_method] %> delivery</span>
   </div>
+  <dl class="status-pair">
+    <div><dt>Payment</dt><dd><%- payment %></dd></div>
+    <div><dt>Delivery</dt><dd><%- delivery %></dd></div>
+  </dl>
+</div>
 
-  <% if (justPaid) { %>
-  <div class="note note-demo" role="status"><strong style="font-weight:500">Thank you! Your payment was received.</strong> Each maker now prepares their parcel; you will see the tracking numbers here.</div>
-  <% } %>
+<% if (o.status === 'cancelled') { %>
+<div class="note" role="status"><strong style="font-weight:500">This order was canceled</strong> on <%= dateTime(o.cancelled_at) %>.
+  <%= pay.status === 'refunded' ? 'Your payment is refunded to the original payment method within ' + refundText + '.' : '' %></div>
+<% } else if (o.status === 'pending_payment' && pay.method === 'fawry' && !o.fawry.expired) { %>
+<section class="pay-banner" aria-labelledby="fawry-title">
+  <div class="stack gap-6">
+    <span id="fawry-title" class="eyebrow eyebrow-light">Pay with Fawry</span>
+    <p>Pay <%= egp(o.grand_total) %> at any Fawry outlet or in the Fawry app using this reference code. The code is valid until <%= dateTime(o.fawry.expires_at) %>. Your order is confirmed once the payment is received.</p>
+  </div>
+  <span class="fawry-code hf" aria-label="Fawry reference code <%= o.fawry.code.split('').join(' ') %>"><%= o.fawry.code %></span>
+</section>
+<% } else if (o.status === 'pending_payment' && pay.method === 'fawry') { %>
+<section class="alert-box stack gap-10" aria-labelledby="exp-title">
+  <strong id="exp-title" style="font-weight:500">Your Fawry code expired</strong>
+  <p class="small">Code <%= o.fawry.code %> was valid for <%= fawryHours %> hours, until <%= dateTime(o.fawry.expires_at) %>, and was not paid. Get a new code to keep your order.</p>
+  <div class="row" style="flex-wrap:wrap">
+    <form method="post" action="/orders/<%= o.order_number %>/fawry-code" class="inline-form"><button class="btn md">Get a new Fawry code</button></form>
+    <a class="btn md line" href="/orders/<%= o.order_number %>/pay">Pay by card instead</a>
+  </div>
+</section>
+<% } else if (o.status === 'pending_payment' && pay.method === 'mobile_wallet' && pay.status === 'pending') { %>
+<section class="alert-box stack gap-10" aria-labelledby="wal-title">
+  <strong id="wal-title" style="font-weight:500">Confirm the payment in your wallet</strong>
+  <p class="small">We sent a payment request of <%= egp(pay.amount) %> to <%= pay.wallet_phone %>. Confirm it with your wallet PIN.</p>
+  <div class="row" style="flex-wrap:wrap;align-items:center"><span class="small muted">Demo mode: wallet requests are simulated.</span>
+    <form method="post" action="/orders/<%= o.order_number %>/wallet-confirm" class="inline-form"><button class="btn md olive">I approved the payment</button></form></div>
+</section>
+<% } else if (o.status === 'pending_payment') { %>
+<section class="alert-box stack gap-10" aria-labelledby="card-title">
+  <strong id="card-title" style="font-weight:500"><%= pay.status === 'failed' ? 'Your card payment did not go through' : 'Waiting for your card payment' %></strong>
+  <p class="small"><%= pay.status === 'failed' ? 'No money was taken and your order is saved. You can try again with the same or another card.' : 'Your order is saved. Pay on the secure card page to confirm it.' %></p>
+  <a class="btn md" href="/orders/<%= o.order_number %>/pay" style="align-self:flex-start">Pay now · <%= egp(o.grand_total) %></a>
+</section>
+<% } else { %>
+<p class="note small">Payment: <%= methodText %> · <%= statusLabel(pay.status).toLowerCase() %><%= pay.provider_reference && pay.method !== 'fawry' ? ' · Reference ' + pay.provider_reference : '' %></p>
+<% } %>
 
-  <% if (o.status === 'cancelled') { %>
-  <div class="note" role="status"><strong style="font-weight:500">This order was canceled</strong> on <%= dateTime(o.cancelled_at) %>.
-    <%= pay.status === 'refunded' ? 'Your payment is refunded to the original payment method within ' + refundText + '.' : '' %></div>
-  <% } %>
-
-  <% if (o.status === 'pending_payment') { %>
-  <section class="card stack gap-14 pay-box" aria-labelledby="pay-title">
-    <h2 id="pay-title" class="hf" style="font-size:24px">Waiting for payment · <%= egp(o.grand_total) %></h2>
-    <% if (pay.method === 'fawry' && !o.fawry.expired) { %>
-      <p>Pay at any Fawry outlet or in the Fawry app with this reference code:</p>
-      <p class="fawry-code hf" aria-label="Fawry reference code <%= o.fawry.code.split('').join(' ') %>"><%= o.fawry.code %></p>
-      <p class="small">Valid for <%= fawryHours %> hours, until <strong style="font-weight:500"><%= dateTime(o.fawry.expires_at) %></strong>. Once you pay, the Aseel team confirms the payment and your makers start preparing.</p>
-    <% } else if (pay.method === 'fawry' && o.fawry.expired) { %>
-      <p class="field-error">Your Fawry code <%= o.fawry.code %> expired on <%= dateTime(o.fawry.expires_at) %> without payment.</p>
-      <div class="row" style="flex-wrap:wrap">
-        <form method="post" action="/orders/<%= o.order_number %>/fawry-code" class="inline-form"><button class="btn">Get a new Fawry code</button></form>
-        <a class="btn line" href="/orders/<%= o.order_number %>/pay">Pay by card instead</a>
+<div class="checkout-grid">
+  <div class="stack gap-18">
+    <% o.parcels.forEach((p) => { %>
+    <article class="card stack gap-14" id="parcel-<%= p.id %>" aria-labelledby="parcel-title-<%= p.id %>">
+      <div class="order-card-head">
+        <h2 id="parcel-title-<%= p.id %>" class="hf" style="font-size:20px">From <%= p.maker_name %></h2>
+        <%- o.status === 'pending_payment' && p.status === 'new' ? pill('pending_payment', 'Waiting for payment') : pill(p.status) %>
       </div>
-    <% } else if (pay.method === 'mobile_wallet' && pay.status === 'pending') { %>
-      <p>We sent a payment request of <%= egp(pay.amount) %> to your wallet phone <strong style="font-weight:500"><%= pay.wallet_phone %></strong>. Approve it in your wallet app.</p>
-      <div class="note note-demo stack gap-10"><span><strong style="font-weight:500">Demo mode:</strong> wallet requests are simulated. Press the button to act as if you approved it in your wallet.</span>
-        <form method="post" action="/orders/<%= o.order_number %>/wallet-confirm" class="inline-form"><button class="btn olive md">I approved the payment</button></form></div>
-    <% } else if (pay.method === 'card' && pay.status === 'failed') { %>
-      <p class="field-error">Your last card payment was declined. No money was taken and your order is saved.</p>
-      <a class="btn" href="/orders/<%= o.order_number %>/pay" style="align-self:flex-start">Pay now by card</a>
-    <% } else { %>
-      <a class="btn" href="/orders/<%= o.order_number %>/pay" style="align-self:flex-start">Pay now by card</a>
-    <% } %>
-  </section>
-  <% } %>
-
-  <div class="checkout-grid">
-    <section aria-labelledby="parcels-title" class="stack gap-18">
-      <h2 id="parcels-title" class="hf" style="font-size:28px">Parcels</h2>
-      <p class="small muted">Each maker ships their own parcel with its own tracking number.</p>
-      <% o.parcels.forEach((p, idx) => { %>
-      <article class="card stack gap-14" id="parcel-<%= p.id %>" aria-labelledby="parcel-title-<%= p.id %>">
-        <div class="order-card-head">
-          <div class="stack gap-6">
-            <h3 id="parcel-title-<%= p.id %>" class="hf" style="font-size:20px">Parcel <%= idx + 1 %> · from <%= p.maker_name %></h3>
-            <span class="small muted"><%= MAKER_TYPE_LABEL[p.maker_type] %></span>
+      <ul class="plain-list stack gap-14">
+        <% p.items.forEach((i) => { %>
+        <li class="stack gap-10">
+          <div class="item-row">
+            <% if (i.image) { %><img src="<%= i.image %>" alt="" class="thumb-xs"><% } %>
+            <span style="flex:1"><% if (i.product_published) { %><a href="/product/<%= i.product_id %>" style="text-decoration:none"><%= i.product_name %></a><% } else { %><%= i.product_name %><% } %> × <%= i.quantity %></span>
+            <span><%= egp(i.line_buyer_total) %></span>
           </div>
-          <%- pill(p.status) %>
-        </div>
-
-        <% if (p.status !== 'cancelled') { const steps = ['new', 'preparing', 'shipped', 'delivered']; const at = steps.indexOf(p.status); %>
-        <ol class="track" aria-label="Parcel progress">
-          <% steps.forEach((s, i) => { %>
-          <li class="<%= i < at ? 'done' : i === at ? 'cur' : '' %>" <%- i === at ? 'aria-current="step"' : '' %>>
-            <span class="dot" aria-hidden="true"><%- i <= at ? icon('check', 12, 2.4) : '' %></span>
-            <span class="small"><%= s === 'new' ? 'Order received' : statusLabel(s) %></span>
-            <span class="small muted"><%= s === 'shipped' && p.shipped_at ? date(p.shipped_at) : s === 'delivered' && p.delivered_at ? date(p.delivered_at) : '' %></span>
-          </li>
-          <% }) %>
-        </ol>
-        <% } %>
-
-        <% if (p.tracking_number) { %>
-        <p class="small">Courier: <strong style="font-weight:500"><%= p.courier %></strong> · Tracking number: <strong style="font-weight:500"><%= p.tracking_number %></strong></p>
-        <% } %>
-
-        <ul class="plain-list stack gap-14">
-          <% p.items.forEach((i) => { %>
-          <li class="item-row">
-            <% if (i.image) { %><img src="<%= i.image %>" alt="" class="item-img"><% } %>
-            <div class="stack gap-6" style="flex:1;min-width:0">
-              <% if (i.product_published) { %><a href="/product/<%= i.product_id %>" class="hf" style="font-size:17px;text-decoration:none"><%= i.product_name %></a><% } else { %><span class="hf" style="font-size:17px"><%= i.product_name %></span><% } %>
-              <span class="small muted"><%= i.quantity %> × <%= egp(i.unit_buyer_price) %> (maker <%= egp(i.unit_maker_price) %> + Aseel fee <%= egp(i.unit_service_fee) %>)</span>
-
-              <% if (i.review) { %>
-              <div class="small row" style="align-items:center;gap:8px">Your rating: <%- stars(i.review.rating) %><% if (i.review.comment) { %> <span class="muted">“<%= i.review.comment %>”</span><% } %></div>
-              <% } else if (i.can_rate) { %>
-              <details class="rate-box">
-                <summary>Rate this piece</summary>
-                <form method="post" action="/orders/<%= o.order_number %>/rate" class="stack gap-10">
-                  <input type="hidden" name="order_item_id" value="<%= i.id %>"><input type="hidden" name="vendor_order_id" value="<%= p.id %>">
-                  <fieldset><legend class="small strong">Your rating</legend>
-                    <div class="star-input">
-                      <% for (let s = 5; s >= 1; s--) { %>
-                      <input type="radio" id="st-<%= i.id %>-<%= s %>" name="rating" value="<%= s %>" required><label for="st-<%= i.id %>-<%= s %>" title="<%= s %> star<%= s > 1 ? 's' : '' %>"><span aria-hidden="true">★</span><span class="sr-only"><%= s %> star<%= s > 1 ? 's' : '' %></span></label>
-                      <% } %>
-                    </div>
-                  </fieldset>
-                  <label class="lbl"><span class="lbl-text">Comment (optional)</span><textarea class="in" name="comment" maxlength="1000" style="height:80px"></textarea></label>
-                  <button class="btn md" style="align-self:flex-start">Send rating</button>
-                </form>
-              </details>
-              <% } %>
-            </div>
-            <span class="small" style="white-space:nowrap"><%= egp(i.line_buyer_total) %></span>
-          </li>
-          <% }) %>
-        </ul>
-
-        <% if (p.can_report_damage) { %>
-        <details class="rate-box">
-          <summary>A piece arrived damaged or broken?</summary>
-          <form method="post" action="/orders/<%= o.order_number %>/damage" enctype="multipart/form-data" class="stack gap-10">
-            <p class="small">Report it within <%= damageHours %> hours of delivery — until <strong style="font-weight:500"><%= dateTime(p.damage_deadline) %></strong>. Aseel sends a replacement or compensates you.</p>
-            <input type="hidden" name="vendor_order_id" value="<%= p.id %>">
-            <label class="lbl"><span class="lbl-text">Which piece?</span>
-              <select class="in" name="order_item_id" required><% p.items.forEach((i) => { %><option value="<%= i.id %>"><%= i.product_name %></option><% }) %></select></label>
-            <label class="lbl"><span class="lbl-text">Photo of the damage (JPG, PNG or WebP)</span><input class="in" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
-            <label class="lbl"><span class="lbl-text">What happened? (optional)</span><textarea class="in" name="note" maxlength="1000" style="height:80px"></textarea></label>
-            <button class="btn md" style="align-self:flex-start">Send report to Aseel support</button>
+          <% if (i.review) { %>
+          <div class="small row" style="align-items:center;gap:8px;padding-left:52px">Your rating: <%- stars(i.review.rating) %><% if (i.review.comment) { %> <span class="muted">“<%= i.review.comment %>”</span><% } %></div>
+          <% } else if (i.can_rate) { %>
+          <form method="post" action="/orders/<%= o.order_number %>/rate" class="rate-inline">
+            <input type="hidden" name="order_item_id" value="<%= i.id %>"><input type="hidden" name="vendor_order_id" value="<%= p.id %>">
+            <fieldset class="row" style="align-items:center;gap:8px"><legend class="small" style="float:left;margin-right:8px">Rate this piece</legend>
+              <div class="star-input">
+                <% for (let s = 5; s >= 1; s--) { %>
+                <input type="radio" id="st-<%= i.id %>-<%= s %>" name="rating" value="<%= s %>" required><label for="st-<%= i.id %>-<%= s %>" title="<%= s %> star<%= s > 1 ? 's' : '' %>"><span aria-hidden="true">★</span><span class="sr-only"><%= s %> star<%= s > 1 ? 's' : '' %></span></label>
+                <% } %>
+              </div>
+            </fieldset>
+            <label class="sr-only" for="c-<%= i.id %>">A few words (optional)</label>
+            <input class="in" id="c-<%= i.id %>" name="comment" maxlength="1000" placeholder="A few words (optional)" style="height:36px;flex:1;min-width:160px">
+            <button class="btn sm">Send</button>
           </form>
-        </details>
-        <% } else if (p.status === 'delivered') { %>
-        <p class="small muted">Damage reports for this parcel were possible until <%= dateTime(p.damage_deadline) %>. For other questions, <a href="/about#contact">contact us</a>.</p>
-        <% } %>
-      </article>
-      <% }) %>
-    </section>
-
-    <div class="stack gap-14 summary-col">
-      <section class="card stack gap-10" aria-labelledby="totals-title">
-        <h2 id="totals-title" class="hf" style="font-size:22px">Payment</h2>
-        <div class="kv"><span>Items</span><span><%= egp(o.items_total) %></span></div>
-        <div class="kv small muted"><span>Includes Aseel's service fee</span><span><%= egp(o.fees_total) %></span></div>
-        <div class="kv"><span>Shipping · <%= SHIPPING_LABEL[o.shipping_method] %></span><span><%= egp(o.shipping_fee) %></span></div>
-        <% if (o.discount_amount > 0) { %><div class="kv"><span>Discount<%= o.promo_code ? ' · ' + o.promo_code : '' %></span><span>− <%= egp(o.discount_amount) %></span></div><% } %>
-        <div class="kv total"><span>Total</span><span><%= egp(o.grand_total) %></span></div>
-        <div class="kv small"><span><%= PAYMENT_LABEL[pay.method] %></span><span><%- pill(pay.status) %></span></div>
-      </section>
-      <section class="card stack gap-6" aria-labelledby="ship-title">
-        <h2 id="ship-title" class="hf" style="font-size:22px">Shipping to</h2>
-        <address class="small" style="font-style:normal"><%= o.shipping_address.full_name %><br><%= o.shipping_address.street %><br><%= o.shipping_address.city %>, <%= o.shipping_address.governorate %><br><%= o.shipping_address.phone %></address>
-      </section>
-      <% if (o.can_cancel) { %>
-      <section class="card stack gap-10" aria-labelledby="cancel-title">
-        <h2 id="cancel-title" class="hf" style="font-size:22px">Cancel order</h2>
-        <p class="small">You can cancel until the first parcel ships. The pieces go back to the makers<%= o.status === 'paid' ? ' and your payment is refunded to the original method within ' + refundText : '' %>.</p>
-        <form method="post" action="/orders/<%= o.order_number %>/cancel" class="inline-form" data-confirm="Cancel order <%= o.order_number %>? This cannot be undone.">
-          <button class="btn line md">Cancel this order</button>
+          <% } %>
+        </li>
+        <% }) %>
+      </ul>
+      <% if (p.tracking_number) { %><p class="small">Courier: <%= p.courier %> · Tracking number: <%= p.tracking_number %></p><% } %>
+      <% if (p.can_report_damage) { %>
+      <details class="rate-box">
+        <summary class="small">Arrived damaged or broken? Contact Aseel support within <%= damageHours %> hours of delivery, with a photo, for a replacement or compensation.</summary>
+        <form method="post" action="/orders/<%= o.order_number %>/damage" enctype="multipart/form-data" class="stack gap-10">
+          <input type="hidden" name="vendor_order_id" value="<%= p.id %>">
+          <p class="small">You can report until <strong style="font-weight:500"><%= dateTime(p.damage_deadline) %></strong>.</p>
+          <label class="lbl"><span class="lbl-text">Which piece?</span><select class="in" name="order_item_id" required><% p.items.forEach((i) => { %><option value="<%= i.id %>"><%= i.product_name %></option><% }) %></select></label>
+          <label class="lbl"><span class="lbl-text">Photo of the damage (JPG, PNG or WebP)</span><input class="in" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
+          <label class="lbl"><span class="lbl-text">What happened? (optional)</span><textarea class="in" name="note" maxlength="1000" style="height:80px"></textarea></label>
+          <button class="btn md" style="align-self:flex-start">Send to Aseel support</button>
         </form>
-      </section>
-      <% } else if (!['cancelled', 'refunded'].includes(o.status) && o.parcels.some((p) => ['shipped', 'delivered'].includes(p.status))) { %>
-      <p class="small muted">This order can no longer be canceled because a parcel has shipped.</p>
+      </details>
+      <% } else if (p.status === 'delivered') { %>
+      <p class="small muted">Damage reports for this parcel were possible until <%= dateTime(p.damage_deadline) %>. For other questions, <a href="/about#contact">contact us</a>.</p>
       <% } %>
-    </div>
+    </article>
+    <% }) %>
   </div>
-</main>
+
+  <aside class="card summary summary-col" aria-labelledby="sum-title">
+    <h2 id="sum-title" class="hf" style="font-size:22px">Summary</h2>
+    <div class="kv"><span>Items</span><span><%= egp(o.items_total) %></span></div>
+    <div class="kv"><span>Shipping</span><span><%= egp(o.shipping_fee) %></span></div>
+    <% if (o.discount_amount > 0) { %><div class="kv"><span>Promo<%= o.promo_code ? ' ' + o.promo_code : '' %></span><span>− <%= egp(o.discount_amount) %></span></div><% } %>
+    <div class="kv total"><span>Total</span><span><%= egp(o.grand_total) %></span></div>
+    <p class="small">Ship to: <%= o.shipping_address.full_name %>, <%= o.shipping_address.street %>, <%= o.shipping_address.city %>, <%= o.shipping_address.governorate %> · <%= o.shipping_address.phone %></p>
+    <a class="btn line wide" href="/account">Back to my account</a>
+    <% if (o.can_cancel) { %>
+    <form method="post" action="/orders/<%= o.order_number %>/cancel" class="inline-form" data-confirm="Cancel order <%= o.order_number %>? This cannot be undone.">
+      <button class="linkbtn" style="color:var(--rust)">Cancel order</button>
+    </form>
+    <p class="small muted">You can cancel until the first parcel is shipped.<%= o.status === 'paid' ? ' Your payment is refunded to the original method within ' + refundText + '.' : '' %></p>
+    <% } else if (o.status !== 'cancelled' && anyShipped) { %>
+    <p class="small muted">This order can no longer be canceled because a parcel has shipped.</p>
+    <% } %>
+  </aside>
+</div>

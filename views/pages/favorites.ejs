@@ -1,0 +1,17 @@
+<%# Customer portal — Favorites (UC-12): saved pieces, with remove. %>
+<div class="portal-head">
+  <div class="stack gap-6"><span class="eyebrow">Favorites</span><h1 class="hf" style="font-size:40px">Pieces you saved</h1></div>
+  <a class="btn" href="/shop">Continue shopping</a>
+</div>
+<% if (!favorites.length) { %>
+<div class="note">Save pieces you love with the Save button on a product page.</div>
+<% } else { %>
+<div class="product-grid">
+  <% favorites.forEach((p) => { %>
+  <div class="stack gap-6">
+    <%- include('../partials/product-card', { p }) %>
+    <form method="post" action="/favorites/<%= p.id %>" class="inline-form"><button class="linkbtn">Remove<span class="sr-only"> <%= p.name %> from favorites</span></button></form>
+  </div>
+  <% }) %>
+</div>
+<% } %>

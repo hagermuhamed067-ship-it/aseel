@@ -8,13 +8,30 @@ const { requirePortal } = require('../middleware/auth');
 const { uploader, handleUpload, publicUrl } = require('../lib/uploads');
 
 const buyer = requirePortal('buyer');
+const PORTAL = { layout: 'layouts/portal' };
 const METHODS = ['card', 'mobile_wallet', 'fawry'];
+const GOVERNORATES = require('../data/mock/governorates');
 const shippingOf = async (req) => ((await store.shippingRate(req.session.shippingMethod)) ? req.session.shippingMethod : (await store.listShippingRates())[0].method);
+// The saved address chosen on the cart ("Ship to"), or the default one.
+async function chosenAddress(req) {
+  const list = await orders.listAddresses(req.user.id);
+  return { list, address: list.find((a) => a.id === req.session.addressId) || list[0] || null };
+}
 
 // ---------- cart ----------
 router.get('/cart', buyer, async (req, res) => {
-  const summary = await orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: await shippingOf(req) });
-  res.render('pages/cart', { title: 'Your cart', summary, shippingRates: await store.listShippingRates() });
+  const method = await shippingOf(req);
+  const summary = await orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: method });
+  const { list, address } = await chosenAddress(req);
+  res.render('pages/cart', {
+    title: 'Your cart', summary, addresses: list, addressId: address ? address.id : null, shippingEta: (await store.shippingRate(method)).eta_text,
+  });
+});
+
+router.post('/cart/address', buyer, async (req, res) => {
+  const list = await orders.listAddresses(req.user.id);
+  if (list.some((a) => a.id === req.body.address_id)) req.session.addressId = req.body.address_id;
+  res.redirect('/cart');
 });
 
 router.post('/cart/update', buyer, async (req, res) => {
@@ -55,43 +72,38 @@ router.post('/cart/promo/remove', buyer, (req, res) => {
 async function checkoutView(req, res, form, errors, status) {
   const summary = await orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: form.shipping_method });
   return res.status(status || 200).render('pages/checkout', {
-    title: 'Checkout', summary, form, errors, addresses: await orders.listAddresses(req.user.id), shippingRates: await store.listShippingRates(), methods: METHODS,
+    title: 'Checkout', summary, form, errors, governorates: GOVERNORATES, shippingRates: await store.listShippingRates(), methods: METHODS,
   });
 }
 
+// The form starts filled with the address chosen on the cart (Final Design p. 20).
 router.get('/checkout', buyer, async (req, res) => {
   const method = await shippingOf(req);
   const summary = await orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: method });
   if (!summary.lines.length) { setFlash(req, 'error', 'Your cart is empty.'); return res.redirect('/cart'); }
   if (!summary.canCheckout) { setFlash(req, 'error', 'Please update your cart: some pieces are no longer available in that quantity.'); return res.redirect('/cart'); }
-  const def = (await orders.listAddresses(req.user.id))[0];
+  const { address: a } = await chosenAddress(req);
   return checkoutView(req, res, {
-    address_id: def ? def.id : 'new', full_name: req.user.full_name, phone: req.user.phone || '', street: '', city: '', governorate: '',
-    save_address: true, shipping_method: method, payment_method: 'card', wallet_phone: req.user.phone || '',
+    full_name: a ? a.full_name : req.user.full_name, phone: a ? a.phone : (req.user.phone || ''), street: a ? a.street : '', city: a ? a.city : '', governorate: a ? a.governorate : '',
+    save_address: true, shipping_method: method, payment_method: 'card', wallet_phone: a ? a.phone : (req.user.phone || ''),
   }, {});
 });
 
 router.post('/checkout', buyer, async (req, res) => {
   const b = req.body;
   const form = {
-    address_id: String(b.address_id || 'new'), full_name: String(b.full_name || '').trim(), phone: String(b.phone || '').trim(),
+    full_name: String(b.full_name || '').trim(), phone: String(b.phone || '').trim(),
     street: String(b.street || '').trim(), city: String(b.city || '').trim(), governorate: String(b.governorate || '').trim(),
     save_address: b.save_address === '1', shipping_method: String(b.shipping_method || ''), payment_method: String(b.payment_method || ''),
     wallet_phone: String(b.wallet_phone || '').trim(),
   };
   const errors = {};
-  let address = null;
-  const saved = form.address_id !== 'new' ? (await orders.listAddresses(req.user.id)).find((a) => a.id === form.address_id) : null;
-  if (saved) {
-    address = { full_name: saved.full_name, phone: saved.phone, street: saved.street, city: saved.city, governorate: saved.governorate };
-  } else {
-    if (form.full_name.length < 2) errors.full_name = 'Enter the name of the person who receives the parcel.';
-    if (!store.isPhone(form.phone)) errors.phone = 'Enter a valid phone number for the courier.';
-    if (form.street.length < 5) errors.street = 'Enter the street, building and apartment.';
-    if (form.city.length < 2) errors.city = 'Enter the city or area.';
-    if (form.governorate.length < 2) errors.governorate = 'Enter the governorate.';
-    address = { full_name: form.full_name, phone: store.normPhone(form.phone), street: form.street, city: form.city, governorate: form.governorate };
-  }
+  if (form.full_name.length < 2) errors.full_name = 'Enter the name of the person who receives the parcel.';
+  if (!store.isPhone(form.phone)) errors.phone = 'Enter a valid phone number for the courier.';
+  if (form.street.length < 5) errors.street = 'Enter the street, building and apartment.';
+  if (form.city.length < 2) errors.city = 'Enter the city or area.';
+  if (!GOVERNORATES.includes(form.governorate)) errors.governorate = 'Choose the governorate.';
+  const address = { full_name: form.full_name, phone: store.normPhone(form.phone), street: form.street, city: form.city, governorate: form.governorate };
   if (!(await store.shippingRate(form.shipping_method))) errors.shipping_method = 'Choose a shipping method.';
   if (!METHODS.includes(form.payment_method)) errors.payment_method = 'Choose how you want to pay.';
   if (form.payment_method === 'mobile_wallet' && !store.isPhone(form.wallet_phone)) errors.wallet_phone = 'Enter the phone number of your mobile wallet.';
@@ -99,12 +111,11 @@ router.post('/checkout', buyer, async (req, res) => {
 
   const result = await orders.placeOrder(req.user.id, { address, shippingMethod: form.shipping_method, paymentMethod: form.payment_method, walletPhone: form.wallet_phone, promoCode: req.session.promoCode });
   if (result.error) { setFlash(req, 'error', result.error); return res.redirect('/cart'); }
-  if (!saved && form.save_address) await orders.saveAddress(req.user.id, address, false);
+  if (form.save_address) req.session.addressId = (await orders.saveAddress(req.user.id, address, false)).id;   // an existing identical address is reused
   delete req.session.promoCode;
   req.session.shippingMethod = form.shipping_method;
   if (form.payment_method === 'card') return res.redirect('/orders/' + result.order.order_number + '/pay');
-  setFlash(req, 'success', 'Thank you! Order ' + result.order.order_number + ' was placed.');
-  return res.redirect('/orders/' + result.order.order_number);
+  return res.redirect('/orders/' + result.order.order_number + '?placed=1');
 });
 
 // ---------- secure card page (simulated Paymob page, BR-10) ----------
@@ -150,22 +161,42 @@ router.post('/orders/:number/pay', buyer, loadOrder, async (req, res) => {
   if (Object.keys(errors).length) return view(false, 422);
   const result = await orders.payByCard(req.order, number);
   if (result.declined) return view(true, 402);
-  setFlash(req, 'success', 'Payment received. Thank you! Order ' + req.order.order_number + ' is paid.');
   return res.redirect('/orders/' + req.order.order_number + '?paid=1');
 });
 
-// ---------- orders (Customer Portal) ----------
+// ---------- Customer portal (Final Design pp. 24–27) ----------
+const ACTIVE = ['pending_payment', 'paid', 'partly_shipped', 'shipped', 'partly_delivered'];
+// Orders on their way come first (as in the design), then orders still waiting for payment.
+const onTheWayFirst = (list) => list.filter((o) => ACTIVE.includes(o.shown_status) && o.shown_status !== 'pending_payment')
+  .concat(list.filter((o) => o.shown_status === 'pending_payment'));
+
+// Overview: the latest order still on its way (tracking), the order history and favorites.
 router.get('/account', buyer, async (req, res) => {
-  res.render('pages/orders', {
-    title: 'My orders', orders: await orders.listBuyerOrders(req.user.id), favorites: await store.listFavorites(req.user.id), addresses: await orders.listAddresses(req.user.id),
-  });
+  const list = await orders.listBuyerOrders(req.user.id);
+  res.render('pages/orders', Object.assign({}, PORTAL, {
+    title: 'My account', mode: 'overview', orders: list, tracking: onTheWayFirst(list).slice(0, 1),
+    favorites: await store.listFavorites(req.user.id), shippingRates: await store.listShippingRates(),
+  }));
+});
+
+// Orders & tracking: every order still on its way, then the full history.
+router.get('/account/orders', buyer, async (req, res) => {
+  const list = await orders.listBuyerOrders(req.user.id);
+  res.render('pages/orders', Object.assign({}, PORTAL, {
+    title: 'Orders & tracking', mode: 'orders', orders: list, tracking: onTheWayFirst(list),
+    favorites: [], shippingRates: await store.listShippingRates(),
+  }));
+});
+
+router.get('/account/favorites', buyer, async (req, res) => {
+  res.render('pages/favorites', Object.assign({}, PORTAL, { title: 'Favorites', favorites: await store.listFavorites(req.user.id) }));
 });
 
 router.get('/orders/:number', buyer, loadOrder, async (req, res) => {
-  res.render('pages/order-details', {
-    title: 'Order ' + req.order.order_number, order: await orders.orderView(req.order), justPaid: req.query.paid === '1',
+  res.render('pages/order-details', Object.assign({}, PORTAL, {
+    title: 'Order ' + req.order.order_number, order: await orders.orderView(req.order), thankYou: req.query.paid === '1' || req.query.placed === '1',
     refundText: rules.REFUND_DAYS_TEXT, damageHours: rules.DAMAGE_REPORT_HOURS, fawryHours: rules.FAWRY_CODE_HOURS,
-  });
+  }));
 });
 
 router.post('/orders/:number/cancel', buyer, loadOrder, async (req, res) => {

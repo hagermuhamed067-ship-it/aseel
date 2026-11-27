@@ -534,6 +534,59 @@ html.hc .ai-box, html.hc .gateway, html.hc .lesson-card { background: #FFF; bord
 .nf-mark { width: 72px; height: 72px; color: var(--rust); }
 html.hc .fab { background: #000; color: #FFF; border-color: #FFF; }
 
+/* ---------- phase 2: portal sidebar, cart, checkout, customer portal (Final Design pp. 19–27) ---------- */
+.portal > .pmain { flex: 1; min-width: 0; }
+.side { gap: 28px; }
+.side-logo { display: flex; flex-direction: column; gap: 4px; color: var(--cream); text-decoration: none; padding: 0 8px; }
+.side-logo .hf { font-size: 22px; letter-spacing: 6px; }
+.side-sub { font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase; color: #CFC3B2; }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 8px 0; border-top: 1px solid #4A3B32; }
+.side .a11ybar { border-color: #6E6054; align-self: flex-start; }
+.side .a11ybar button { width: 32px; height: 32px; color: var(--cream); }
+.side .a11ybar button:hover { background: #3D2F27; }
+.side .a11ybar button[aria-pressed="true"], .side .a11ybar button.mic { color: #1E1A10; }
+.side-user { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.side-role { font-size: 11px; color: #CFC3B2; }
+.side-logout { color: var(--cream); font-size: 12.5px; align-self: flex-start; }
+.cart-table td { vertical-align: middle; }
+.cart-table tr.has-issue { background: rgba(243, 217, 204, .45); }
+.cart-thumb { width: 64px; height: 64px; object-fit: cover; flex: none; }
+.qty-sm { height: 36px; padding: 0 4px; }
+.qty-sm button { width: 28px; height: 28px; font-size: 16px; }
+.qty-sm input { width: 32px; }
+.remove-btn { color: var(--rust); }
+.steps-line ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); }
+.steps-line li + li::before { content: '—'; margin-right: 6px; }
+.steps-line li.on { color: var(--ink); text-decoration: underline; }
+.center-steps { display: flex; justify-content: center; }
+.co-legend { font-size: 24px; margin-bottom: 12px; }
+.tiles { display: grid; gap: 12px; }
+.tiles-2 { grid-template-columns: 1fr 1fr; }
+.tiles-3 { grid-template-columns: repeat(3, 1fr); }
+.tile { position: relative; cursor: pointer; }
+.tile input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tile-body { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 14px 16px; border: 1.5px solid var(--line-2); border-radius: 10px; background: var(--paper); }
+.tile-body strong { font-weight: 500; }
+.tile input:checked + .tile-body { background: var(--olive-dark); border-color: var(--olive-dark); color: var(--cream); }
+.tile input:focus-visible + .tile-body { outline: 3px solid var(--focus); outline-offset: 2px; }
+.thumb-xs { width: 40px; height: 40px; object-fit: cover; flex: none; }
+.line-top { border-top: 1px solid var(--line-2); padding-top: 10px; }
+.fawry-dots { letter-spacing: 3px; font-size: 18px; }
+.gateway { max-width: 520px; margin: 0 auto; width: 100%; }
+.status-pair { margin: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.status-pair div { display: flex; gap: 8px; align-items: center; }
+.status-pair dt { font-size: 12px; color: var(--muted); }
+.status-pair dd { margin: 0; }
+.pay-banner { background: var(--ink); color: var(--cream); padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+.pay-banner p { font-size: 14px; line-height: 1.5; max-width: 640px; }
+.pay-banner .fawry-code { font-size: 32px; letter-spacing: 4px; color: var(--cream); }
+.alert-box { background: var(--error-bg); border-left: 4px solid var(--rust); padding: 16px 20px; color: var(--wine); }
+.rate-inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-left: 52px; }
+.rate-inline .star-input label { font-size: 20px; }
+html.hc .pay-banner { background: #000; }
+html.hc .alert-box { background: #FFF; color: #000; border: 3px solid #000; }
+html.hc .tile input:checked + .tile-body { background: #000; color: #FFF; }
+
 /* ---------- smaller screens ---------- */
 @media (max-width: 1100px) {
   .wrap { padding: 0 32px; }
@@ -559,6 +612,8 @@ html.hc .fab { background: #000; color: #FFF; border-color: #FFF; }
   .track { flex-direction: column; }
   .track li::after { display: none; }
   .cart-line { flex-wrap: wrap; }
+  .tiles-2, .tiles-3 { grid-template-columns: 1fr; }
+  .rate-inline { padding-left: 0; }
 }
 @media (max-width: 760px) {
   .wrap { padding: 0 16px; }

@@ -1,53 +1,44 @@
-<%# Secure card payment — UC-16, BR-10. In this demo the Paymob page is simulated: the card details are checked and discarded,
-    never stored. Test card 4000 0000 0000 0002 is declined; a declined card leaves the order saved (AD-3). %>
+<%# Secure card payment — UC-16, BR-10 (Final Design p. 21). The Paymob page is simulated here: the card details are checked and
+    discarded, never stored. Test card 4000 0000 0000 0002 is declined; a declined card leaves the order saved (AD-3, p. 24). %>
 <% const err = (k) => errors[k] ? 'aria-invalid="true" aria-describedby="err-' + k + '"' : ''; %>
-<main id="main" tabindex="-1" class="wrap page-top" style="max-width:760px">
-  <div class="gateway card stack gap-18">
-    <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap">
-      <span class="row small" style="align-items:center;gap:8px"><%- icon('check', 18, 2) %> Secure payment</span>
-      <span class="pill p-gray">Demo · simulated payment page</span>
+<main id="main" tabindex="-1" class="wrap page-top">
+  <div class="center-steps"><%- include('../partials/checkout-steps', { step: 3, lastStep: 'Secure card payment' }) %></div>
+  <section class="card gateway stack gap-14" aria-labelledby="pay-title">
+    <div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:wrap">
+      <h1 id="pay-title" class="hf" style="font-size:26px">Secure card payment</h1>
+      <span class="hf" style="font-size:22px"><%= egp(order.grand_total) %></span>
     </div>
-    <div class="stack gap-6">
-      <h1 class="hf" style="font-size:34px">Pay <%= egp(order.grand_total) %></h1>
-      <p class="muted">Order <%= order.order_number %> · <%= plural(order.item_count, 'piece') %> · <%= plural(order.parcels.length, 'parcel') %></p>
-    </div>
+    <p class="small muted">Order #<%= order.order_number %> · <%= site.payments.cardBrands %></p>
 
     <% if (declined) { %>
     <div class="form-alert" role="alert" tabindex="-1" id="declined">
       <strong>Your card was declined. No money was taken.</strong>
-      <span class="small">Your order <%= order.order_number %> is saved and waiting for payment. You can try another card, pay later from your order, or cancel the order.</span>
+      <span class="small">Your order is saved and waiting for payment. Try another card, or pay later from your order.</span>
     </div>
     <% } %>
 
     <form method="post" action="/orders/<%= order.order_number %>/pay" class="stack gap-14" autocomplete="off" novalidate id="card-form">
       <label class="lbl"><span class="lbl-text">Card number</span>
-        <input class="in" name="card_number" inputmode="numeric" autocomplete="cc-number" maxlength="23" placeholder="1234 5678 9012 3456" required <%- err('card_number') %>>
+        <input class="in" name="card_number" inputmode="numeric" autocomplete="cc-number" maxlength="23" required <%- err('card_number') %>>
         <% if (errors.card_number) { %><span class="field-error" id="err-card_number"><%= errors.card_number %></span><% } %></label>
+      <label class="lbl"><span class="lbl-text">Name on card</span>
+        <input class="in" name="card_name" autocomplete="cc-name" required style="text-transform:uppercase" <%- err('card_name') %>>
+        <% if (errors.card_name) { %><span class="field-error" id="err-card_name"><%= errors.card_name %></span><% } %></label>
       <div class="g2" style="gap:14px">
-        <label class="lbl"><span class="lbl-text">Expiry (MM/YY)</span>
+        <label class="lbl"><span class="lbl-text">Expiry</span>
           <input class="in" name="expiry" inputmode="numeric" autocomplete="cc-exp" maxlength="5" placeholder="MM/YY" required <%- err('expiry') %>>
           <% if (errors.expiry) { %><span class="field-error" id="err-expiry"><%= errors.expiry %></span><% } %></label>
-        <label class="lbl"><span class="lbl-text">CVC</span>
+        <label class="lbl"><span class="lbl-text">CVV</span>
           <input class="in" name="cvc" inputmode="numeric" autocomplete="cc-csc" maxlength="4" required <%- err('cvc') %>>
           <% if (errors.cvc) { %><span class="field-error" id="err-cvc"><%= errors.cvc %></span><% } %></label>
       </div>
-      <label class="lbl"><span class="lbl-text">Name on card</span>
-        <input class="in" name="card_name" autocomplete="cc-name" required <%- err('card_name') %>>
-        <% if (errors.card_name) { %><span class="field-error" id="err-card_name"><%= errors.card_name %></span><% } %></label>
-      <button class="btn wide"><%= declined ? 'Try again' : 'Pay ' + egp(order.grand_total) %></button>
+      <button class="btn olive wide">Pay <%= egp(order.grand_total) %></button>
     </form>
 
-    <div class="row" style="flex-wrap:wrap;justify-content:space-between;align-items:center">
-      <a href="/orders/<%= order.order_number %>" class="small">Pay later — go to my order</a>
-      <form method="post" action="/orders/<%= order.order_number %>/cancel" class="inline-form" data-confirm="Cancel order <%= order.order_number %>? The pieces go back to the makers' stock.">
-        <button class="linkbtn">Cancel this order</button>
-      </form>
-    </div>
-
-    <p class="note small">Aseel never sees or stores your card number — in the live system it is typed on Paymob's secure page.
-      <strong style="font-weight:500">Demo:</strong> any valid test card number is approved (for example 4242 4242 4242 4242);
-      <%= declinedCard.replace(/(\d{4})(?=\d)/g, '$1 ') %> is always declined.</p>
-  </div>
+    <p class="small muted">Demo of the Paymob step: in the live site this page is Paymob's secure page. Card details are checked and never stored by Aseel.
+      Test card <%= declinedCard.replace(/(\d{4})(?=\d)/g, '$1 ') %> is declined.</p>
+    <a href="/orders/<%= order.order_number %>" class="small">Pay later or cancel this order</a>
+  </section>
 </main>
 
 <script src="/js/card.js"></script>

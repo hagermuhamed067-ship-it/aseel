@@ -12,19 +12,9 @@
 <%- include('../partials/flash') %>
 <div class="portal">
   <%- include('../partials/portal-nav') %>
-  <div class="pmain-wrap">
-    <div class="portal-top">
-      <span class="small muted"><%= user.maker_type ? 'Maker · ' + MAKER_TYPE_LABEL[user.maker_type] + ' · service fee ' + percent(feeRates[user.maker_type]) : ROLE_LABEL[user.role] %></span>
-      <div class="header-tools">
-        <%- include('../partials/a11y-toolbar') %>
-        <a href="/" class="small">View the shop</a>
-        <form method="post" action="/logout" class="inline-form"><button class="btn olive hf authbtn">Log out</button></form>
-      </div>
-    </div>
-    <main id="main" class="pmain" tabindex="-1">
-      <%- body %>
-    </main>
-  </div>
+  <main id="main" class="pmain" tabindex="-1">
+    <%- body %>
+  </main>
 </div>
 <%- include('../partials/a11y-fab') %>
 <%- include('../partials/a11y-panel') %>

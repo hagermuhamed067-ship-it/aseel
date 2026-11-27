@@ -1,96 +1,48 @@
-<%# Customer Portal — UC-17 (track orders, order history), UC-12 (favorites). The status shown is worked out from the parcels (BR-14). %>
-<%
-  const active = orders.filter((o) => !['delivered', 'cancelled', 'refunded'].includes(o.shown_status));
-  const past = orders.filter((o) => ['delivered', 'cancelled', 'refunded'].includes(o.shown_status));
-%>
-<main id="main" tabindex="-1" class="wrap page-top">
-  <div class="title-row">
-    <div class="stack gap-10"><span class="eyebrow">Customer portal</span><h1>Hello, <%= user.full_name.split(' ')[0] %>.</h1></div>
-    <nav class="row-wrap" aria-label="On this page"><a class="chip chip-link" href="#active">Current orders (<%= active.length %>)</a><a class="chip chip-link" href="#history">Order history (<%= past.length %>)</a><a class="chip chip-link" href="#favorites">Favorites (<%= favorites.length %>)</a></nav>
+<%# Customer portal — Overview and Orders & tracking (Final Design p. 25): UC-17 (track orders and parcels, order history; the status
+    is worked out from the parcels, BR-14) and UC-12 (favorites). `mode` is "overview" or "orders". %>
+<div class="portal-head">
+  <div class="stack gap-6">
+    <span class="eyebrow"><%= mode === 'overview' ? 'My account' : 'Orders & tracking' %></span>
+    <h1 class="hf" style="font-size:40px"><%= mode === 'overview' ? 'Welcome back, ' + user.full_name.split(' ')[0] : 'Your orders' %></h1>
   </div>
+  <a class="btn" href="/shop">Continue shopping</a>
+</div>
 
-  <% const orderCard = (o) => { %>
-  <article class="order-card card" aria-labelledby="o-<%= o.order_number %>">
-    <div class="order-card-head">
-      <div class="stack gap-6">
-        <h3 id="o-<%= o.order_number %>" class="hf" style="font-size:20px"><a href="/orders/<%= o.order_number %>" style="text-decoration:none">Order <%= o.order_number %></a></h3>
-        <span class="small muted">Placed <%= date(o.placed_at) %> · <%= plural(o.item_count, 'piece') %> · <%= plural(o.parcels.length, 'parcel') %> · <%= egp(o.grand_total) %></span>
-      </div>
-      <%- pill(o.shown_status) %>
-    </div>
-    <ul class="plain-list parcel-mini">
-      <% o.parcels.forEach((p) => { %>
-      <li class="row" style="align-items:center;flex-wrap:wrap;gap:10px">
-        <%- pill(p.status) %>
-        <span class="small"><%= p.items.map((i) => i.quantity + ' × ' + i.product_name).join(', ') %> <span class="muted">· from <%= p.maker_name %></span></span>
-        <% if (p.tracking_number) { %><span class="small muted">· <%= p.courier %> <%= p.tracking_number %></span><% } %>
-      </li>
-      <% }) %>
-    </ul>
-    <% if (o.status === 'pending_payment') { %>
-      <% if (o.fawry && !o.fawry.expired) { %><p class="small"><strong style="font-weight:500">Fawry code <%= o.fawry.code %></strong> · pay before <%= dateTime(o.fawry.expires_at) %></p>
-      <% } else if (o.fawry && o.fawry.expired) { %><p class="small field-error">The Fawry code expired. Open the order to get a new code.</p>
-      <% } else if (o.payment && o.payment.status === 'failed') { %><p class="small field-error">The last card payment was declined. Open the order to pay again.</p>
-      <% } else if (o.payment && o.payment.method === 'mobile_wallet') { %><p class="small">Waiting for your approval in your mobile wallet.</p><% } %>
-    <% } %>
-    <a class="btn line md" href="/orders/<%= o.order_number %>" style="align-self:flex-start">View details<span class="sr-only"> of order <%= o.order_number %></span></a>
-  </article>
+<% tracking.forEach((o) => { %><%- include('../partials/order-tracking', { o }) %><% }) %>
+<% if (mode === 'orders' && !tracking.length) { %><div class="note">You have no orders on the way.</div><% } %>
+
+<section class="stack gap-14" aria-labelledby="history-title">
+  <h2 id="history-title" class="hf" style="font-size:26px">Order history</h2>
+  <% if (!orders.length) { %><div class="note">You have not ordered yet. <a href="/shop">Find a handmade piece</a>.</div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="data">
+      <caption class="sr-only">All your orders</caption>
+      <thead><tr><th scope="col">Order</th><th scope="col">Date</th><th scope="col" class="num">Items</th><th scope="col" class="num">Total (incl. shipping)</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
+      <tbody>
+        <% orders.forEach((o) => { const active = ['pending_payment', 'paid', 'partly_shipped', 'shipped', 'partly_delivered'].includes(o.shown_status); %>
+        <tr>
+          <th scope="row">#<%= o.order_number %></th>
+          <td><%= date(o.placed_at) %></td>
+          <td class="num"><%= o.item_count %></td>
+          <td class="num"><%= egp(o.grand_total) %></td>
+          <td><%- pill(o.shown_status) %></td>
+          <td class="num"><a href="/orders/<%= o.order_number %>"><%= active ? 'Track' : 'Details' %><span class="sr-only"> order <%= o.order_number %></span></a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
   <% } %>
+</section>
 
-  <section id="active" aria-labelledby="active-title" class="stack gap-14">
-    <h2 id="active-title" class="hf" style="font-size:28px">Current orders</h2>
-    <% if (!active.length) { %><div class="note">You have no orders on the way. <a href="/shop">Find a handmade piece</a>.</div><% } %>
-    <% active.forEach((o) => orderCard(o)) %>
-  </section>
-
-  <section id="history" aria-labelledby="history-title" class="stack gap-14" style="margin-top:24px">
-    <h2 id="history-title" class="hf" style="font-size:28px">Order history</h2>
-    <% if (!past.length) { %><div class="note">Delivered and canceled orders appear here.</div>
-    <% } else { %>
-    <div class="table-wrap">
-      <table class="data">
-        <caption class="sr-only">Past orders</caption>
-        <thead><tr><th scope="col">Order</th><th scope="col">Placed</th><th scope="col">Pieces</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-        <tbody>
-          <% past.forEach((o) => { %>
-          <tr>
-            <th scope="row"><a href="/orders/<%= o.order_number %>"><%= o.order_number %></a></th>
-            <td><%= date(o.placed_at) %></td>
-            <td><%= o.parcels.map((p) => p.items.map((i) => i.product_name).join(', ')).join(', ') %></td>
-            <td><%= egp(o.grand_total) %></td>
-            <td><%- pill(o.shown_status) %></td>
-            <td><a href="/orders/<%= o.order_number %>" class="small"><%= o.parcels.some((p) => p.items.some((i) => i.can_rate)) ? 'Rate pieces' : 'Details' %><span class="sr-only"> for <%= o.order_number %></span></a></td>
-          </tr>
-          <% }) %>
-        </tbody>
-      </table>
-    </div>
-    <% } %>
-  </section>
-
-  <section id="favorites" aria-labelledby="fav-title" class="stack gap-14" style="margin-top:24px">
-    <h2 id="fav-title" class="hf" style="font-size:28px">Favorites</h2>
-    <% if (!favorites.length) { %><div class="note">Save pieces you love with the heart button on a product page.</div>
-    <% } else { %>
-    <div class="product-grid cols-4">
-      <% favorites.forEach((p) => { %>
-      <div class="stack gap-6">
-        <%- include('../partials/product-card', { p }) %>
-        <form method="post" action="/favorites/<%= p.id %>" class="inline-form"><button class="linkbtn">Remove from favorites<span class="sr-only">: <%= p.name %></span></button></form>
-      </div>
-      <% }) %>
-    </div>
-    <% } %>
-  </section>
-
-  <% if (addresses.length) { %>
-  <section aria-labelledby="addr-title" class="stack gap-14" style="margin-top:24px">
-    <h2 id="addr-title" class="hf" style="font-size:28px">Saved addresses</h2>
-    <div class="g3">
-      <% addresses.forEach((a) => { %>
-      <address class="card small" style="font-style:normal"><strong style="font-weight:500"><%= a.full_name %></strong><%= a.is_default ? ' · Default' : '' %><br><%= a.street %><br><%= a.city %>, <%= a.governorate %><br><%= a.phone %></address>
-      <% }) %>
-    </div>
-  </section>
+<% if (mode === 'overview') { %>
+<section class="stack gap-14" aria-labelledby="fav-title">
+  <h2 id="fav-title" class="hf" style="font-size:26px">Favorites</h2>
+  <% if (!favorites.length) { %><div class="note">Save pieces you love with the Save button on a product page.</div>
+  <% } else { %>
+  <div class="product-grid"><% favorites.slice(0, 4).forEach((p) => { %><%- include('../partials/product-card', { p }) %><% }) %></div>
+  <% if (favorites.length > 4) { %><a href="/account/favorites" class="small">All favorites (<%= favorites.length %>) →</a><% } %>
   <% } %>
-</main>
+</section>
+<% } %>

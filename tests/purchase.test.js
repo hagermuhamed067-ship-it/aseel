@@ -43,22 +43,27 @@ test('checkout with a declined then approved card, then cancel (AD-3, AD-6, BR-1
   assert.equal(r.status, 422);
   assert.ok(r.text.includes('Enter a valid phone number') && r.text.includes('phone number of your mobile wallet'), errorsOf(r.text));
 
-  r = await b.post('/checkout', { address_id: uid('ad-salma'), shipping_method: 'express', payment_method: 'card' });
+  r = await b.req('/checkout');
+  assert.ok(r.text.includes('value="14 Abbas El-Akkad St., Apartment 6"'), 'the form starts with the saved address');
+  const SALMA = { full_name: 'Salma Adel', phone: '01023456789', street: '14 Abbas El-Akkad St., Apartment 6', city: 'Nasr City', governorate: 'Cairo', save_address: '1' };
+  r = await b.post('/checkout', Object.assign({}, SALMA, { governorate: 'Atlantis', shipping_method: 'express', payment_method: 'card' }));
+  assert.ok(r.status === 422 && r.text.includes('Choose the governorate.'));
+  r = await b.post('/checkout', Object.assign({}, SALMA, { shipping_method: 'express', payment_method: 'card' }));
   assert.match(r.loc || '', /\/orders\/AS-\d+\/pay/, errorsOf(r.text) + flashOf(r.text));
   const num = r.loc.match(/AS-\d+/)[0];
   assert.ok((await b.req('/cart')).text.includes('Your cart is empty'));
-  assert.ok((await b.req('/orders/' + num + '/pay')).text.includes('Secure payment'));
+  assert.ok((await b.req('/orders/' + num + '/pay')).text.includes('Secure card payment'));
 
   r = await b.post('/orders/' + num + '/pay', { card_number: '4000 0000 0000 0002', expiry: '12/30', cvc: '123', card_name: 'Salma Adel' });
   assert.equal(r.status, 402);
   assert.ok(r.text.includes('Your card was declined'));
-  assert.ok((await b.req('/orders/' + num)).text.includes('Pay now by card'), 'the order stays saved');
+  assert.ok((await b.req('/orders/' + num)).text.includes('Your card payment did not go through'), 'the order stays saved');
 
   r = await b.post('/orders/' + num + '/pay', { card_number: '4242424242424242', expiry: '12/30', cvc: '123', card_name: 'Salma Adel' });
   assert.ok((r.loc || '').includes('paid=1'));
   r = await b.req('/orders/' + num + '?paid=1');
-  assert.ok(r.text.includes('HERITAGE100') && r.text.includes('EGP 150'));
-  assert.equal((r.text.match(/Parcel \d · from/g) || []).length, 3, 'one parcel per maker (BR-04)');
+  assert.ok(r.text.includes('Thank you — your order was received') && r.text.includes('HERITAGE100') && r.text.includes('EGP 150'));
+  assert.equal((r.text.match(/<h2 id="parcel-title-/g) || []).length, 3, 'one parcel per maker (BR-04)');
 
   r = await b.follow(await b.post('/orders/' + num + '/cancel', {}));
   assert.ok(r.text.includes('This order was canceled') && r.text.includes('Refunded'));
@@ -67,11 +72,16 @@ test('checkout with a declined then approved card, then cancel (AD-3, AD-6, BR-1
   r = await b.follow(await b.post('/cart/promo', { code: 'HERITAGE100' }));
   assert.ok(r.text.includes('HERITAGE100 applied'), 'the code is free again after the cancel');
 
-  r = await b.post('/checkout', { address_id: 'new', full_name: 'Salma Adel', phone: '01023456789', street: '9 Nile St., Flat 2', city: 'Zamalek', governorate: 'Cairo', save_address: '1', shipping_method: 'standard', payment_method: 'fawry' });
+  r = await b.post('/checkout', { full_name: 'Salma Adel', phone: '01023456789', street: '9 Nile St., Flat 2', city: 'Zamalek', governorate: 'Cairo', save_address: '1', shipping_method: 'standard', payment_method: 'fawry' });
   const fNum = r.loc.match(/AS-\d+/)[0];
-  r = await b.req('/orders/' + fNum);
-  assert.ok(r.text.includes('fawry-code') && r.text.includes('Valid for 48 hours'));
-  assert.ok((await b.req('/account')).text.includes('9 Nile St.'), 'address saved');
+  r = await b.req('/orders/' + fNum + '?placed=1');
+  assert.ok(r.text.includes('Thank you — your order was received') && r.text.includes('Pay with Fawry') && r.text.includes('The code is valid until'));
+  await b.post('/cart/add', { product_id: uid('olive-moon-vase'), quantity: '1' });
+  assert.match((await b.req('/cart')).text, /selected>Cairo — Zamalek</, 'address saved and chosen for next time');
+  const overview = await b.req('/account');
+  assert.ok(overview.text.includes('Welcome back, Salma') && overview.text.includes('Tracking order') && overview.text.includes('Order history'));
+  assert.ok((await b.req('/account/orders')).text.includes('Your orders'));
+  assert.ok((await b.req('/account/favorites')).text.includes('Pieces you saved'));
 });
 
 test('orders: Fawry renewal, rating once, damage report, no cancel after shipping', async () => {
@@ -83,7 +93,7 @@ test('orders: Fawry renewal, rating once, damage report, no cancel after shippin
   assert.ok(flashOf(r.text).includes('Your new Fawry code'));
 
   r = await b.req('/orders/AS-10450');
-  assert.ok(r.text.includes('Rate this piece') && r.text.includes('arrived damaged'));
+  assert.ok(r.text.includes('Rate this piece') && r.text.includes('Arrived damaged'));
   const itemId = r.text.match(new RegExp('name="order_item_id" value="(' + UUID + ')"'))[1];
   const voId = r.text.match(new RegExp('name="vendor_order_id" value="(' + UUID + ')"'))[1];
   r = await b.follow(await b.post('/orders/AS-10450/rate', { order_item_id: itemId, vendor_order_id: voId, rating: '5', comment: 'Lovely vase' }));
@@ -94,9 +104,9 @@ test('orders: Fawry renewal, rating once, damage report, no cancel after shippin
   r = await b.follow(await b.multipart('/orders/AS-10450/damage', { vendor_order_id: voId, order_item_id: itemId, note: 'Cracked' }, [{ field: 'photo', name: 'crack.jpg', type: 'image/jpeg', bytes: JPEG }]));
   assert.ok(flashOf(r.text).includes('sent to Aseel support'), flashOf(r.text));
   r = await b.req('/orders/AS-10311');
-  assert.ok(!r.text.includes('arrived damaged') && r.text.includes('were possible until'), 'BR-16 window closed');
+  assert.ok(!r.text.includes('Arrived damaged') && r.text.includes('were possible until'), 'BR-16 window closed');
   r = await b.req('/orders/AS-10482');
-  assert.ok(!r.text.includes('Cancel this order') && r.text.includes('can no longer be canceled'));
+  assert.ok(!r.text.includes('>Cancel order<') && r.text.includes('can no longer be canceled'));
   assert.equal((await b.req('/artisan')).status, 302, 'buyers cannot open the vendor portal');
 });
 
@@ -104,7 +114,7 @@ test('mobile wallet payment and order privacy', async () => {
   const l = client(srv.base);
   await l.login('laila@aseel.test');
   await l.post('/cart/add', { product_id: uid('kilim-throw'), quantity: '1' });
-  let r = await l.post('/checkout', { address_id: uid('ad-laila'), shipping_method: 'standard', payment_method: 'mobile_wallet', wallet_phone: '01112345678' });
+  let r = await l.post('/checkout', { full_name: 'Laila Samir', phone: '01112345678', street: '22 El-Merghany St., Apartment 4', city: 'Heliopolis', governorate: 'Cairo', shipping_method: 'standard', payment_method: 'mobile_wallet', wallet_phone: '01112345678' });
   const num = r.loc.match(/AS-\d+/)[0];
   assert.ok((await l.req('/orders/' + num)).text.includes('We sent a payment request'));
   r = await l.follow(await l.post('/orders/' + num + '/wallet-confirm', {}));

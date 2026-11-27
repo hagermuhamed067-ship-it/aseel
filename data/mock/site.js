@@ -84,6 +84,18 @@ module.exports = {
     replyTime: 'We usually reply within two working days.',
   },
 
+  // Payment methods as shown on the cart and checkout (Final Design pp. 19–23). Card details are entered on Paymob's page.
+  payments: {
+    cartLine: 'Pay by card (Visa, Mastercard, Meeza), mobile wallet or Fawry',
+    secureLine: 'Payments are processed securely by Paymob and Fawry.',
+    methods: {
+      card: { title: 'Card', hint: 'Visa · Mastercard · Meeza', note: 'After you place the order, you continue to the secure card payment page to enter your card details. Your card is processed by Paymob. Aseel never sees or stores your card number.' },
+      mobile_wallet: { title: 'Mobile wallet', hint: 'Vodafone Cash, Orange, Etisalat, WE', note: 'You will receive a payment request on your phone to confirm with your wallet PIN.' },
+      fawry: { title: 'Fawry', hint: 'Pay cash at any Fawry outlet', note: 'Pay the total at any Fawry outlet or in the Fawry app. No card details are needed.' },
+    },
+    cardBrands: 'Visa, Mastercard or Meeza',
+  },
+
   // Accessibility settings page (Final Design p. 8): the piece shown in the live preview.
   accessibility: { previewProductId: 'sand-dune-vase' },
 

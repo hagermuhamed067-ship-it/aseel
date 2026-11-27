@@ -9,7 +9,7 @@ const { uid } = require('../db/ids');
 const TEXT_SIZES = ['small', 'default', 'large', 'extra_large'];
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 const TOGGLES = ['high_contrast', 'read_aloud', 'voice_commands', 'keyboard_navigation'];
-const PORTAL_ROLES = ['maker', 'funder', 'admin'];
+const PORTAL_ROLES = ['buyer', 'maker', 'funder', 'admin'];   // logged-in users see it inside their portal
 
 router.get('/accessibility', async (req, res) => {
   const portal = req.user && PORTAL_ROLES.includes(req.user.role) && req.user.status === 'active';

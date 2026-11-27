@@ -19,7 +19,7 @@ const normPhone = (s) => String(s || '').replace(/[\s\-()]/g, '');
 const isEmail = (s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s || '').trim());
 const isPhone = (s) => /^\+?\d{8,15}$/.test(normPhone(s));
 
-const USER_SELECT = 'select u.*, mp.maker_type from users u left join maker_profiles mp on mp.user_id = u.id';
+const USER_SELECT = 'select u.*, mp.maker_type, mp.city as maker_city from users u left join maker_profiles mp on mp.user_id = u.id';
 
 async function findUserByContact(contact) {
   const c = String(contact || '').trim();
@@ -32,7 +32,7 @@ const getMakerProfile = async (userId) => (isUuid(userId) ? sql.one('select * fr
 // The user as the pages see it (no password hash).
 function publicUser(u) {
   if (!u) return null;
-  return { id: u.id, role: u.role, full_name: u.full_name, email: u.email, phone: u.phone, status: u.status, maker_type: u.maker_type || null };
+  return { id: u.id, role: u.role, full_name: u.full_name, email: u.email, phone: u.phone, status: u.status, maker_type: u.maker_type || null, maker_city: u.maker_city || null };
 }
 
 const checkPassword = (user, password) => !!user && !!user.password_hash && bcrypt.compareSync(String(password || ''), user.password_hash);

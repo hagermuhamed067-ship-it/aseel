@@ -1,0 +1,8 @@
+<%# "1 · Cart — 2 · Shipping & payment — 3 · …" (Final Design pp. 20–23). Expects `step` (1–3) and `lastStep` (label of step 3). %>
+<nav aria-label="Checkout steps" class="steps-line small">
+  <ol>
+    <% ['Cart', 'Shipping & payment', lastStep].forEach((s, i) => { const n = i + 1; %>
+    <li<%- n === step ? ' aria-current="step" class="on"' : '' %>><% if (n === 1 && step > 1) { %><a href="/cart"><%= n %> · <%= s %></a><% } else { %><%= n %> · <%= s %><% } %></li>
+    <% }) %>
+  </ol>
+</nav>

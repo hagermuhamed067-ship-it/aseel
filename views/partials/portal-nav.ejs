@@ -1,26 +1,32 @@
+<%# Portal sidebar (Final Design): logo and portal name, links, and at the foot the accessibility tools, the user and Log out. %>
 <%
   const NAV = {
-    maker: { title: 'Vendor portal', items: [['Dashboard', '/artisan'], ['My products', '/artisan/products'], ['Add product', '/artisan/products/new'], ['Orders', '/artisan/orders'], ['Earnings', '/artisan/earnings'], ['Micro-funding', '/artisan/funding'], ['Incubator & learning', '/artisan/learning']] },
-    funder: { title: 'Funder dashboard', items: [['Dashboard', '/funder'], ['My investments', '/funder/investments']] },
-    admin: { title: 'Admin panel', items: [['Overview', '/admin'], ['Users', '/admin/users'], ['Products', '/admin/products'], ['Orders & payouts', '/admin/orders'], ['Micro-funding', '/admin/funding'], ['Content & revenue', '/admin/content']] },
+    buyer: { title: 'Customer portal', items: [['Overview', '/account'], ['Orders & tracking', '/account/orders'], ['Favorites', '/account/favorites'], ['Cart', '/cart'], ['Shop', '/shop'], ['Exhibition', '/exhibition'], ['Accessibility', '/accessibility']] },
+    maker: { title: 'Artisan portal', items: [['Dashboard', '/artisan'], ['My products', '/artisan/products'], ['Add product', '/artisan/products/new'], ['Orders', '/artisan/orders'], ['Earnings', '/artisan/earnings'], ['Micro-funding', '/artisan/funding'], ['Incubator & learning', '/artisan/learning'], ['Accessibility', '/accessibility']] },
+    funder: { title: 'Funder portal', items: [['Applications', '/funder'], ['My investments', '/funder/investments'], ['Accessibility', '/accessibility']] },
+    admin: { title: 'Admin panel', items: [['Dashboard', '/admin'], ['Users', '/admin/users'], ['Products', '/admin/products'], ['Orders', '/admin/orders'], ['Funding', '/admin/funding'], ['Content & revenue', '/admin/content'], ['Accessibility', '/accessibility']] },
   };
   const nav = NAV[user.role];
-  nav.items = nav.items.concat([['Accessibility', '/accessibility']]);
-  // The most specific matching link is the current page.
-  const current = nav.items.map((i) => i[1]).filter((h) => currentPath === h || currentPath.indexOf(h + '/') === 0).sort((a, b) => b.length - a.length)[0];
-  const exact = nav.items.some((i) => i[1] === currentPath) ? currentPath : current;
+  // The link of the current page: an exact match first, otherwise the longest link the address starts with.
+  // Order pages belong to "Orders & tracking"; Overview stays exact.
+  const path = currentPath.indexOf('/orders/') === 0 ? '/account/orders' : currentPath;
+  const exact = nav.items.find((i) => i[1] === path);
+  const prefix = nav.items.map((i) => i[1]).filter((h) => h !== '/account' && path.indexOf(h + '/') === 0).sort((a, b) => b.length - a.length)[0];
+  const current = exact ? exact[1] : prefix;
+  const roleLine = user.role === 'maker' ? MAKER_TYPE_LABEL[user.maker_type] + (user.maker_city ? ' · ' + user.maker_city : '') : user.role === 'buyer' ? 'Buyer' : ROLE_LABEL[user.role];
 %>
 <aside class="side" aria-label="<%= nav.title %>">
-  <a href="/" class="hf logo" style="color:var(--cream)" aria-label="Aseel home"><%= site.brand.name %></a>
-  <div class="stack gap-6">
-    <span class="eyebrow eyebrow-light" style="font-size:11px"><%= nav.title %></span>
-    <span style="font-size:15px"><%= user.full_name %></span>
-  </div>
+  <a href="/" class="side-logo" aria-label="Aseel home"><span class="hf"><%= site.brand.name %></span><span class="side-sub"><%= nav.title %></span></a>
   <nav aria-label="<%= nav.title %>">
     <ul class="plain-list">
-      <% nav.items.forEach(([t, h]) => { const on = h === exact; %>
+      <% nav.items.forEach(([t, h]) => { const on = h === current; %>
       <li><a class="item<%= on ? ' on' : '' %>" href="<%= h %>"<%- on ? ' aria-current="page"' : '' %>><%= t %></a></li>
       <% }) %>
     </ul>
   </nav>
+  <div class="side-foot">
+    <%- include('a11y-toolbar') %>
+    <div class="side-user"><%- avatar(30) %><span class="stack"><span><%= user.full_name %></span><span class="side-role"><%= roleLine %></span></span></div>
+    <form method="post" action="/logout" class="inline-form"><button class="linkbtn side-logout">Log out</button></form>
+  </div>
 </aside>
