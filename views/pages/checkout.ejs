@@ -51,11 +51,11 @@
 
       <fieldset class="stack gap-10">
         <legend class="hf co-legend">Payment method</legend>
-        <div class="tiles tiles-3">
-          <% methods.forEach((m) => { const pm = site.payments.methods[m]; %>
-          <label class="tile">
-            <input type="radio" name="payment_method" value="<%= m %>" <%= form.payment_method === m ? 'checked' : '' %> required>
-            <span class="tile-body"><strong><%= pm.title %></strong><span class="small"><%= pm.hint %></span></span>
+        <div class="tiles tiles-2">
+          <% methods.forEach((m) => { const pm = site.payments.methods[m]; const off = m === 'cod' && !codAllowed; %>
+          <label class="tile<%= off ? ' tile-off' : '' %>">
+            <input type="radio" name="payment_method" value="<%= m %>" <%= form.payment_method === m && !off ? 'checked' : '' %> <%= off ? 'disabled' : '' %> required>
+            <span class="tile-body"><strong><%= pm.title %></strong><span class="small"><%= off ? pm.oneMaker : pm.hint %></span></span>
           </label>
           <% }) %>
         </div>
@@ -70,6 +70,10 @@
         <div class="card stack gap-10 method-note" data-method-note="fawry" <%= form.payment_method === 'fawry' ? '' : 'hidden' %>>
           <div class="row" style="justify-content:space-between;align-items:center"><span class="small">Your Fawry reference code is shown after you place the order</span><span class="fawry-dots" aria-hidden="true">•••• •••• ••</span></div>
           <p class="small"><%= site.payments.methods.fawry.note %></p>
+        </div>
+        <div class="card stack gap-10 method-note" data-method-note="cod" <%= form.payment_method === 'cod' ? '' : 'hidden' %>>
+          <div class="row" style="justify-content:space-between;align-items:center"><span class="small">You pay the courier</span><strong id="cod-total"><%= egp(summary.grandTotal) %></strong></div>
+          <p class="small"><%= site.payments.methods.cod.note %></p>
         </div>
       </fieldset>
     </div>

@@ -7,8 +7,8 @@
   const live = o.parcels.filter((p) => p.status !== 'cancelled');
   const anyShipped = live.some((p) => ['shipped', 'delivered'].includes(p.status));
   const delivery = o.status === 'cancelled' ? pill('cancelled') : !anyShipped ? pill('new', 'Not shipped yet') : pill(o.shown_status);
-  const payment = pay.status === 'pending' ? pill('pending_payment') : pay.status === 'succeeded' ? pill('paid') : pill(pay.status);
-  const methodText = { card: 'Card via Paymob', mobile_wallet: 'Mobile wallet via Paymob', fawry: 'Fawry' }[pay.method];
+  const payment = pay.status === 'pending' ? (pay.method === 'cod' ? pill('pending', 'Pay on delivery') : pill('pending_payment')) : pay.status === 'succeeded' ? pill('paid') : pill(pay.status);
+  const methodText = { card: 'Card via Paymob', mobile_wallet: 'Mobile wallet via Paymob', fawry: 'Fawry', cod: 'Cash on delivery, collected by the courier' }[pay.method];
 %>
 <div class="portal-head">
   <div class="stack gap-6">
@@ -25,6 +25,14 @@
 <% if (o.status === 'cancelled') { %>
 <div class="note" role="status"><strong style="font-weight:500">This order was canceled</strong> on <%= dateTime(o.cancelled_at) %>.
   <%= pay.status === 'refunded' ? 'Your payment is refunded to the original payment method within ' + refundText + '.' : '' %></div>
+<% } else if (o.status === 'pending_payment' && pay.method === 'cod') { %>
+<section class="pay-banner" aria-labelledby="cod-title">
+  <div class="stack gap-6">
+    <span id="cod-title" class="eyebrow eyebrow-light">Cash on delivery</span>
+    <p>Your order is confirmed and the maker is preparing it. Pay <%= egp(o.grand_total) %> in cash to the courier when the parcel arrives. Please have the exact amount ready. You can open the parcel and check the piece before you pay.</p>
+  </div>
+  <span class="fawry-code hf" aria-label="Amount to pay on delivery"><%= egp(o.grand_total) %></span>
+</section>
 <% } else if (o.status === 'pending_payment' && pay.method === 'fawry' && !o.fawry.expired) { %>
 <section class="pay-banner" aria-labelledby="fawry-title">
   <div class="stack gap-6">
@@ -65,7 +73,7 @@
     <article class="card stack gap-14" id="parcel-<%= p.id %>" aria-labelledby="parcel-title-<%= p.id %>">
       <div class="order-card-head">
         <h2 id="parcel-title-<%= p.id %>" class="hf" style="font-size:20px">From <%= p.maker_name %></h2>
-        <%- o.status === 'pending_payment' && p.status === 'new' ? pill('pending_payment', 'Waiting for payment') : pill(p.status) %>
+        <%- o.status === 'pending_payment' && p.status === 'new' ? (o.cod ? pill('new', 'Being prepared') : pill('pending_payment', 'Waiting for payment')) : pill(p.status) %>
       </div>
       <ul class="plain-list stack gap-14">
         <% p.items.forEach((i) => { %>

@@ -20,7 +20,7 @@
       <caption class="sr-only">All your orders</caption>
       <thead><tr><th scope="col">Order</th><th scope="col">Date</th><th scope="col" class="num">Items</th><th scope="col" class="num">Total (incl. shipping)</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
       <tbody>
-        <% orders.forEach((o) => { const active = ['pending_payment', 'paid', 'partly_shipped', 'shipped', 'partly_delivered'].includes(o.shown_status); %>
+        <% orders.forEach((o) => { const active = ['pending_payment', 'paid', 'cod_confirmed', 'partly_shipped', 'shipped', 'partly_delivered'].includes(o.shown_status); %>
         <tr>
           <th scope="row">#<%= o.order_number %></th>
           <td><%= date(o.placed_at) %></td>

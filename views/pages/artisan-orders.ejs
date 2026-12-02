@@ -38,7 +38,8 @@
 
     <% if (waiting) { %>
     <p class="small muted">Waiting for the buyer's <%= p.payment_method === 'fawry' ? 'Fawry ' : p.payment_method === 'mobile_wallet' ? 'mobile wallet ' : p.payment_method === 'card' ? 'card ' : '' %>payment. Do not ship yet.</p>
-    <% } else if (p.status !== 'cancelled') { %>
+    <% } else if (p.status !== 'cancelled' && p.status !== 'returned') { %>
+    <% if (p.cod && p.order_status === 'pending_payment') { %><p class="small"><strong style="font-weight:500">Cash on delivery:</strong> the courier collects <%= egp(p.buyer_total) %> from the buyer. Aseel pays you your full price after delivery, as for every order.</p><% } %>
     <address class="small" style="font-style:normal">Ship to: <%= p.ship_to.full_name %>, <%= p.ship_to.street %>, <%= p.ship_to.city %>, <%= p.ship_to.governorate %> · <%= p.ship_to.phone %></address>
     <% } %>
 

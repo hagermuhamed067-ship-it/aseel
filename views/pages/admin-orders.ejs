@@ -23,8 +23,8 @@
   <% list.forEach((o) => {
        const live = o.parcels.filter((p) => p.status !== 'cancelled');
        const anyShipped = live.some((p) => ['shipped', 'delivered'].includes(p.status));
-       const payPill = o.payment.status === 'pending' ? pill('pending_payment') : o.payment.status === 'succeeded' ? pill('paid') : pill(o.payment.status);
-       const delPill = o.status === 'cancelled' ? pill('cancelled') : o.status === 'pending_payment' ? '' : !anyShipped ? pill('new', 'Not shipped yet') : pill(o.shown_status); %>
+       const payPill = o.payment.status === 'pending' ? (o.cod ? pill('pending', 'Pay on delivery') : pill('pending_payment')) : o.payment.status === 'succeeded' ? pill('paid') : pill(o.payment.status);
+       const delPill = o.status === 'cancelled' ? pill('cancelled') : o.status === 'pending_payment' && !o.cod ? '' : !anyShipped ? pill('new', 'Not shipped yet') : pill(o.shown_status); %>
   <article class="card stack gap-14" id="o-<%= o.order_number %>" aria-labelledby="ot-<%= o.order_number %>">
     <div class="order-card-head">
       <div class="stack gap-6">
@@ -56,7 +56,10 @@
             <td><%= egp(p.buyer_total) %></td>
             <td><%- pill(p.status) %><% if (p.tracking_number) { %> <span class="small muted"><%= p.courier %> · <%= p.tracking_number %></span><% } %></td>
             <td>
-              <% if (p.status === 'shipped') { %>
+              <% if (p.status === 'shipped' && o.cod && o.status === 'pending_payment') { %>
+              <form method="post" action="/admin/vendor-orders/<%= p.id %>/deliver" class="inline-form" data-confirm="Confirm the courier delivered the parcel of <%= p.maker_name %> (<%= o.order_number %>) and collected <%= egp(o.grand_total) %> in cash?"><button class="btn sm line">Delivered · <%= egp(o.grand_total) %> collected<span class="sr-only"> <%= o.order_number %> from <%= p.maker_name %></span></button></form>
+              <form method="post" action="/admin/vendor-orders/<%= p.id %>/refused" class="inline-form" data-confirm="The buyer refused the parcel of <%= o.order_number %>? The order is canceled and the pieces go back to the maker."><button class="btn sm line">Buyer refused<span class="sr-only"> <%= o.order_number %></span></button></form>
+              <% } else if (p.status === 'shipped') { %>
               <form method="post" action="/admin/vendor-orders/<%= p.id %>/deliver" class="inline-form" data-confirm="Mark the parcel of <%= p.maker_name %> (<%= o.order_number %>) as delivered?"><button class="btn sm line">Mark delivered<span class="sr-only"> <%= o.order_number %> from <%= p.maker_name %></span></button></form>
               <% } else if (m && !m.paid_at && m.eligible) { %>
               <form method="post" action="/admin/payouts/<%= m.id %>/paid" class="inline-form"><button class="btn sm">Mark <%= money2(m.net_amount) %> paid<span class="sr-only"> to <%= p.maker_name %></span></button></form>

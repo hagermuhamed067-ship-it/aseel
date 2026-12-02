@@ -1,6 +1,8 @@
 // Account & access: register (UC-01), log in (UC-02 / SD-1), log out (UC-03), reset password (UC-48 / BR-13).
 const router = require('../lib/router')();
 const store = require('../data/store');
+const crypto = require('crypto');
+const notify = require('../lib/notify');
 const { setFlash, PORTAL_FOR_ROLE } = require('../middleware/locals');
 const { safeNext } = require('../middleware/auth');
 const { ACCOUNT_TYPES, DEFAULT_ACCOUNT_TYPE, ACCOUNT_TYPE_VALUES, MAKER_TYPE_OPTIONS } = require('../lib/accounts');
@@ -112,49 +114,93 @@ router.get('/account-pending', async (req, res) => {
   return res.render('pages/account-pending', Object.assign({}, AUTH, { title: 'Account pending', onboarding }));
 });
 
-// ---------- Forgot password (UC-48) ----------
+// ---------- Forgot password (UC-48, BR-13): a 6-digit code by SMS or email ----------
+// The code goes to the channel the user typed: an email address gets an email, a phone number gets an SMS.
+// The same screens are shown whether or not the account exists, so the page does not reveal who has an account.
+const maskContact = (contact, channel) => {
+  if (channel === 'email') { const [u, d] = contact.split('@'); return u.slice(0, 2) + '•••@' + d; }
+  const p = store.normPhone(contact);
+  return p.slice(0, 3) + '•'.repeat(Math.max(3, p.length - 5)) + p.slice(-2);
+};
+
+async function sendResetCode(req, contact) {
+  const channel = store.isEmail(contact) ? 'email' : 'sms';
+  const prev = req.session.reset;
+  const state = { contact, channel, masked: maskContact(contact, channel), token: crypto.randomBytes(32).toString('hex'), demoCode: null };
+  const user = await store.findUserByContact(contact);
+  let wait = 0;
+  let failed = false;
+  if (user && user.status !== 'declined') {
+    const r = await store.createResetCode(user.id, channel);
+    if (r.wait) wait = r.wait;
+    else {
+      state.token = r.token;
+      const sent = await notify.sendResetCode({ channel, to: channel === 'email' ? user.email : user.phone, name: user.full_name, code: r.code, minutes: store.RESET_CODE_MINUTES });
+      // Demo mode (System Design §6 item 4): with no SMS or email provider set up, the code is shown on the next screen.
+      if (!sent.sent && sent.reason === 'not_configured' && store.site.demo.showResetCodeOnScreen) state.demoCode = r.code;
+      if (!sent.sent && sent.reason === 'error') failed = true;
+    }
+  }
+  req.session.reset = wait && prev && prev.contact === contact ? prev : state;
+  return { wait, failed };
+}
+
 router.get('/forgot-password', (req, res) => {
-  res.render('pages/forgot-password', Object.assign({}, AUTH, {
-    title: 'Forgot password', form: { contact: '' }, sent: false, devLink: null, error: null, linkMinutes: store.RESET_LINK_MINUTES,
-  }));
+  res.render('pages/forgot-password', Object.assign({}, AUTH, { title: 'Forgot password', form: { contact: '' }, error: null }));
 });
 
 router.post('/forgot-password', async (req, res) => {
   const contact = String(req.body.contact || '').trim();
-  const base = { title: 'Forgot password', form: { contact }, linkMinutes: store.RESET_LINK_MINUTES };
   if (!store.isEmail(contact) && !store.isPhone(contact)) {
-    return res.status(422).render('pages/forgot-password', Object.assign({}, AUTH, base, { sent: false, devLink: null, error: 'Enter the email address or phone number of your account.' }));
+    return res.status(422).render('pages/forgot-password', Object.assign({}, AUTH, { title: 'Forgot password', form: { contact }, error: 'Enter the email address or phone number of your account.' }));
   }
-  const user = await store.findUserByContact(contact);
-  let devLink = null;
-  if (user && user.status !== 'declined') {
-    const token = await store.createPasswordReset(user.id);
-    // Demo mode (System Design §6 item 4): the link is shown on screen instead of being emailed.
-    if (store.site.demo.showResetLinkOnScreen) devLink = '/reset-password/' + token;
-  }
-  // The same answer is given whether or not the account exists.
-  return res.render('pages/forgot-password', Object.assign({}, AUTH, base, { sent: true, devLink, error: null }));
+  const r = await sendResetCode(req, contact);
+  if (r.failed) setFlash(req, 'error', 'We could not send the code right now. Please try again in a minute.');
+  else if (r.wait) setFlash(req, 'error', 'A code was sent less than a minute ago. You can ask for a new one in ' + r.wait + ' seconds.');
+  return res.redirect('/reset-password');
 });
 
-// ---------- New password (UC-48, BR-13: single use, one hour) ----------
-router.get('/reset-password/:token', async (req, res) => {
-  const valid = !!(await store.findValidReset(req.params.token));
-  res.status(valid ? 200 : 410).render('pages/reset-password', Object.assign({}, AUTH, {
-    title: 'New password', token: req.params.token, valid, errors: {}, minPassword: store.MIN_PASSWORD_LENGTH,
-  }));
+router.post('/forgot-password/resend', async (req, res) => {
+  const prev = req.session.reset;
+  if (!prev) return res.redirect('/forgot-password');
+  const r = await sendResetCode(req, prev.contact);
+  setFlash(req, r.failed || r.wait ? 'error' : 'success', r.failed ? 'We could not send the code right now. Please try again in a minute.'
+    : r.wait ? 'Please wait ' + r.wait + ' seconds before asking for a new code.' : 'A new code was sent to ' + prev.masked + '. The old code no longer works.');
+  return res.redirect('/reset-password');
 });
 
-router.post('/reset-password/:token', async (req, res) => {
-  const { token } = req.params;
-  const view = (status, valid, errors) => res.status(status).render('pages/reset-password', Object.assign({}, AUTH, {
-    title: 'New password', token, valid, errors, minPassword: store.MIN_PASSWORD_LENGTH,
+// ---------- Enter the code and the new password ----------
+function resetView(req, res, errors, status) {
+  const r = req.session.reset;
+  return res.status(status || 200).render('pages/reset-password', Object.assign({}, AUTH, {
+    title: 'New password', reset: r, errors, minPassword: store.MIN_PASSWORD_LENGTH, codeMinutes: store.RESET_CODE_MINUTES, resendSeconds: store.RESET_RESEND_SECONDS,
   }));
-  if (!(await store.findValidReset(token))) return view(410, false, {});
+}
+
+router.get('/reset-password', (req, res) => {
+  if (!req.session.reset) return res.redirect('/forgot-password');
+  return resetView(req, res, {});
+});
+
+router.post('/reset-password', async (req, res) => {
+  const r = req.session.reset;
+  if (!r) return res.redirect('/forgot-password');
+  const code = String(req.body.code || '').replace(/\s/g, '');
   const errors = {};
+  if (!/^\d{6}$/.test(code)) errors.code = 'Enter the 6-digit code we sent you.';
   if (String(req.body.password || '').length < store.MIN_PASSWORD_LENGTH) errors.password = 'Use at least ' + store.MIN_PASSWORD_LENGTH + ' characters.';
   else if (req.body.password !== req.body.confirm) errors.confirm = 'The two passwords do not match.';
-  if (Object.keys(errors).length) return view(422, true, errors);
-  if (!(await store.resetPassword(token, req.body.password))) return view(410, false, {});
+  if (Object.keys(errors).length) return resetView(req, res, errors, 422);
+  const result = await store.useResetCode(r.token, code, req.body.password);
+  if (!result.ok) {
+    errors.code = {
+      wrong: 'This code is not correct. ' + result.left + ' ' + (result.left === 1 ? 'try' : 'tries') + ' left.',
+      locked: 'Too many wrong codes. Ask for a new code.',
+      expired: 'This code has expired or was already used. Ask for a new code.',
+    }[result.error];
+    return resetView(req, res, errors, 422);
+  }
+  delete req.session.reset;
   setFlash(req, 'success', 'Your password was changed. You can now log in with your new password.');
   return res.redirect('/login');
 });

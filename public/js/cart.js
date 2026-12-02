@@ -38,6 +38,8 @@
       document.getElementById('sum-ship').textContent = egp(price);
       document.getElementById('sum-ship-label').textContent = e.target.value;
       total.textContent = egp(sum);
+      var cod = document.getElementById('cod-total');
+      if (cod) cod.textContent = egp(sum);
       document.getElementById('place-total').textContent = egp(sum);
     }
     sync();

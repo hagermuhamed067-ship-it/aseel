@@ -9,7 +9,9 @@ const { uploader, handleUpload, publicUrl } = require('../lib/uploads');
 
 const buyer = requirePortal('buyer');
 const PORTAL = { layout: 'layouts/portal' };
-const METHODS = ['card', 'mobile_wallet', 'fawry'];
+const METHODS = ['card', 'mobile_wallet', 'fawry', 'cod'];
+// Cash on delivery needs every piece from one maker: one parcel, one courier collecting the cash.
+const oneMaker = (lines) => new Set(lines.map((l) => l.product && l.product.maker_id)).size === 1;
 const GOVERNORATES = require('../data/mock/governorates');
 const shippingOf = async (req) => ((await store.shippingRate(req.session.shippingMethod)) ? req.session.shippingMethod : (await store.listShippingRates())[0].method);
 // The saved address chosen on the cart ("Ship to"), or the default one.
@@ -73,6 +75,7 @@ async function checkoutView(req, res, form, errors, status) {
   const summary = await orders.cartSummary(req.user.id, { promoCode: req.session.promoCode, shippingMethod: form.shipping_method });
   return res.status(status || 200).render('pages/checkout', {
     title: 'Checkout', summary, form, errors, governorates: GOVERNORATES, shippingRates: await store.listShippingRates(), methods: METHODS,
+    codAllowed: oneMaker(summary.lines),
   });
 }
 
@@ -107,6 +110,7 @@ router.post('/checkout', buyer, async (req, res) => {
   if (!(await store.shippingRate(form.shipping_method))) errors.shipping_method = 'Choose a shipping method.';
   if (!METHODS.includes(form.payment_method)) errors.payment_method = 'Choose how you want to pay.';
   if (form.payment_method === 'mobile_wallet' && !store.isPhone(form.wallet_phone)) errors.wallet_phone = 'Enter the phone number of your mobile wallet.';
+  if (form.payment_method === 'cod' && !oneMaker(await orders.cartLines(req.user.id))) errors.payment_method = orders.COD_ONE_MAKER;
   if (Object.keys(errors).length) return checkoutView(req, res, form, errors, 422);
 
   const result = await orders.placeOrder(req.user.id, { address, shippingMethod: form.shipping_method, paymentMethod: form.payment_method, walletPhone: form.wallet_phone, promoCode: req.session.promoCode });
@@ -165,7 +169,7 @@ router.post('/orders/:number/pay', buyer, loadOrder, async (req, res) => {
 });
 
 // ---------- Customer portal (Final Design pp. 24–27) ----------
-const ACTIVE = ['pending_payment', 'paid', 'partly_shipped', 'shipped', 'partly_delivered'];
+const ACTIVE = ['pending_payment', 'paid', 'cod_confirmed', 'partly_shipped', 'shipped', 'partly_delivered'];
 // Orders on their way come first (as in the design), then orders still waiting for payment.
 const onTheWayFirst = (list) => list.filter((o) => ACTIVE.includes(o.shown_status) && o.shown_status !== 'pending_payment')
   .concat(list.filter((o) => o.shown_status === 'pending_payment'));

@@ -121,3 +121,49 @@ test('mobile wallet payment and order privacy', async () => {
   assert.ok(flashOf(r.text).includes('Payment received from your mobile wallet'));
   assert.equal((await l.req('/orders/AS-10482')).status, 404, 'another buyer\'s order is hidden');
 });
+
+test('cash on delivery: one maker only, shipped before payment, paid on delivery, or refused at the door', async () => {
+  const LAILA = { full_name: 'Laila Samir', phone: '01112345678', street: '22 El-Merghany St., Apartment 4', city: 'Heliopolis', governorate: 'Cairo', shipping_method: 'standard', payment_method: 'cod' };
+  const l = client(srv.base);
+  await l.login('laila@aseel.test');
+  await l.post('/cart/add', { product_id: uid('sand-dune-vase'), quantity: '1' });
+  await l.post('/cart/add', { product_id: uid('olive-moon-vase'), quantity: '1' });
+  assert.ok((await l.req('/checkout')).text.includes('Only when all pieces come from one maker'), 'the option is off for two makers');
+  let r = await l.post('/checkout', LAILA);
+  assert.equal(r.status, 422);
+  assert.ok(errorsOf(r.text).includes('Cash on delivery is available when all pieces come from one maker'));
+  await l.post('/cart/remove', { product_id: uid('olive-moon-vase') });
+
+  // Places the order, then the maker ships it before it is paid. Returns the order number and the parcel id.
+  const maker = client(srv.base);
+  await maker.login('om.mohamed@aseel.test');
+  const placeAndShip = async () => {
+    const placed = await l.post('/checkout', LAILA);
+    const num = placed.loc.match(/AS-\d+/)[0];
+    const page = await l.req('/orders/' + num + '?placed=1');
+    assert.ok(page.text.includes('Pay on delivery') && page.text.includes('in cash to the courier'));
+    const chunk = (await maker.req('/artisan/orders')).text.split('id="p-').find((c) => c.includes('#' + num));
+    assert.ok(chunk.includes('Cash on delivery:') && !chunk.includes('Do not ship yet'), 'the maker may ship before payment');
+    const voId = chunk.match(new RegExp('^(' + UUID + ')'))[1];
+    const shipped = await maker.follow(await maker.post('/artisan/orders/' + voId + '/shipped', { courier: 'Bosta', tracking_number: 'BO-1234567' }));
+    assert.ok(flashOf(shipped.text).includes('Marked as shipped'), flashOf(shipped.text));
+    return { num, voId };
+  };
+
+  const admin = client(srv.base);
+  await admin.login('admin@aseel.test');
+  const first = await placeAndShip();
+  assert.ok((await admin.req('/admin/orders')).text.includes('collected'), 'the admin sees the cash-collected button');
+  r = await admin.follow(await admin.post('/admin/vendor-orders/' + first.voId + '/deliver', {}));
+  assert.ok(flashOf(r.text).includes('cash collected'), flashOf(r.text));
+  r = await l.req('/orders/' + first.num);
+  assert.ok(r.text.includes('Cash on delivery, collected by the courier') && r.text.includes('>Paid<'), 'paid on delivery');
+
+  await l.post('/cart/add', { product_id: uid('sand-dune-vase'), quantity: '1' });
+  const before = (await l.req('/product/' + uid('sand-dune-vase'))).text.match(/(\d+) in stock/)[1];
+  const second = await placeAndShip();
+  r = await admin.follow(await admin.post('/admin/vendor-orders/' + second.voId + '/refused', {}));
+  assert.ok(flashOf(r.text).includes('refused the parcel'), flashOf(r.text));
+  assert.ok((await l.req('/orders/' + second.num)).text.includes('This order was canceled'));
+  assert.equal((await l.req('/product/' + uid('sand-dune-vase'))).text.match(/(\d+) in stock/)[1], before, 'stock restored');
+});

@@ -12,7 +12,7 @@
     { label: 'Shipped', sub: shipped + ' of ' + n + ' parcel' + (n === 1 ? '' : 's'), done: n > 0 && shipped === n },
     { label: 'Delivered', sub: delivered === n && n ? 'All delivered' : 'Expected in ' + eta, done: n > 0 && delivered === n },
   ];
-  if (o.status === 'pending_payment') steps[0].sub = 'Awaiting payment';
+  if (o.status === 'pending_payment') steps[0].sub = o.cod ? 'Pay on delivery' : 'Awaiting payment';
 %>
 <section class="card stack gap-14" aria-labelledby="track-<%= o.order_number %>">
   <div class="order-card-head">
@@ -34,7 +34,7 @@
       <tbody>
         <% o.parcels.forEach((p) => { %>
         <tr><th scope="row"><%= p.maker_name %></th><td><%= p.items.map((i) => i.product_name + (i.quantity > 1 ? ' × ' + i.quantity : '')).join(', ') %></td>
-          <td><%- o.status === 'pending_payment' && p.status === 'new' ? pill('pending_payment', 'Waiting for payment') : pill(p.status) %></td>
+          <td><%- o.status === 'pending_payment' && p.status === 'new' ? (o.cod ? pill('new', 'Being prepared') : pill('pending_payment', 'Waiting for payment')) : pill(p.status) %></td>
           <td><%= p.tracking_number ? p.courier + ' · ' + p.tracking_number : 'Not shipped yet' %></td></tr>
         <% }) %>
       </tbody>

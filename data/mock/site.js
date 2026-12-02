@@ -78,20 +78,21 @@ module.exports = {
   },
 
   contact: {
-    email: 'support@aseel-crafts.com',
-    phone: '+20 2 2345 6789',
+    email: 'hagermuhamed067@gmail.com',
+    phone: '+20 110 966 7311',
     address: 'Fustat Traditional Crafts Center, Old Cairo, Egypt',
     replyTime: 'We usually reply within two working days.',
   },
 
   // Payment methods as shown on the cart and checkout (Final Design pp. 19–23). Card details are entered on Paymob's page.
   payments: {
-    cartLine: 'Pay by card (Visa, Mastercard, Meeza), mobile wallet or Fawry',
-    secureLine: 'Payments are processed securely by Paymob and Fawry.',
+    cartLine: 'Pay by card (Visa, Mastercard, Meeza), mobile wallet, Fawry or cash on delivery',
+    secureLine: 'Online payments are processed securely by Paymob and Fawry.',
     methods: {
       card: { title: 'Card', hint: 'Visa · Mastercard · Meeza', note: 'After you place the order, you continue to the secure card payment page to enter your card details. Your card is processed by Paymob. Aseel never sees or stores your card number.' },
       mobile_wallet: { title: 'Mobile wallet', hint: 'Vodafone Cash, Orange, Etisalat, WE', note: 'You will receive a payment request on your phone to confirm with your wallet PIN.' },
       fawry: { title: 'Fawry', hint: 'Pay cash at any Fawry outlet', note: 'Pay the total at any Fawry outlet or in the Fawry app. No card details are needed.' },
+      cod: { title: 'Cash on delivery', hint: 'Pay the courier when the parcel arrives', note: 'The maker ships your order right away. Pay the total in cash to the courier when the parcel arrives, and please have the exact amount ready. You can open the parcel and check the piece before you pay.', oneMaker: 'Only when all pieces come from one maker' },
     },
     cardBrands: 'Visa, Mastercard or Meeza',
   },
@@ -103,5 +104,5 @@ module.exports = {
   product: { shipsIn: '2–3 days' },
 
   // Demo-mode flags (System Design §6, item 4): emails and payments are simulated.
-  demo: { showResetLinkOnScreen: true },
+  demo: { showResetCodeOnScreen: true },
 };

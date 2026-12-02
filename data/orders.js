@@ -85,6 +85,8 @@ const fawryReference = () => String(crypto.randomInt(10000000000, 99999999999));
 const paymobReference = () => 'PMB-' + crypto.randomBytes(5).toString('hex').toUpperCase();
 
 class CheckoutError extends Error {}
+const PROVIDER = { card: 'paymob', mobile_wallet: 'paymob', fawry: 'fawry', cod: 'courier' };
+const COD_ONE_MAKER = 'Cash on delivery is available when all pieces come from one maker. Choose another way to pay, or order from each maker separately.';
 
 async function placeOrder(buyerId, { address, shippingMethod, paymentMethod, walletPhone, promoCode }) {
   const summary = await cartSummary(buyerId, { promoCode, shippingMethod });
@@ -101,6 +103,8 @@ async function placeOrder(buyerId, { address, shippingMethod, paymentMethod, wal
         const p = locked.find((x) => x.id === l.product_id);
         if (!p || p.stock_quantity < l.quantity) throw new CheckoutError('Only ' + (p ? p.stock_quantity : 0) + ' left of “' + l.product.name + '”. Please update your cart.');
       }
+      // Cash on delivery: one courier collects the cash, so the pieces must come from one maker (one parcel).
+      if (paymentMethod === 'cod' && new Set(locked.map((p) => p.maker_id)).size > 1) throw new CheckoutError(COD_ONE_MAKER);
       const [{ max }] = await q("select coalesce(max(substring(order_number from 4)::int), 10000) as max from orders where order_number ~ '^AS-[0-9]+$'");
       const promoOk = summary.promo && summary.promo.ok && summary.discount > 0;
       const [o] = await q(`insert into orders (order_number, buyer_id, shipping_address, shipping_method, shipping_fee, promo_code_id, discount_amount)
@@ -120,7 +124,7 @@ async function placeOrder(buyerId, { address, shippingMethod, paymentMethod, wal
       const [tot] = await q('update orders set items_total = (select coalesce(sum(buyer_total), 0) from vendor_orders where order_id = $1) where id = $1 returning *', [o.id]);
       if (promoOk) await q('update promo_codes set used_count = used_count + 1 where id = $1', [summary.promo.id]);
       await q(`insert into payments (order_id, method, provider, provider_reference, wallet_phone, amount) values ($1, $2, $3, $4, $5, $6)`,
-        [o.id, paymentMethod, paymentMethod === 'fawry' ? 'fawry' : 'paymob', paymentMethod === 'fawry' ? fawryReference() : paymobReference(),
+        [o.id, paymentMethod, PROVIDER[paymentMethod], paymentMethod === 'fawry' ? fawryReference() : paymentMethod === 'cod' ? null : paymobReference(),
           paymentMethod === 'mobile_wallet' ? store.normPhone(walletPhone) : null, tot.grand_total]);   // BR-10: only the wallet phone is stored
       await q('delete from cart_items where user_id = $1', [buyerId]);
       return tot;
@@ -210,17 +214,18 @@ async function orderView(order) {
                                  from order_items oi left join products p on p.id = oi.product_id
                                  where oi.vendor_order_id = any($1::uuid[]) order by oi.product_name`, [vos.map((v) => v.id)]);
   const payouts = await sql.query('select * from maker_payouts where vendor_order_id = any($1::uuid[])', [vos.map((v) => v.id)]);
+  const payment = await latestPayment(order.id);
   const parcels = vos.map((vo) => Object.assign(vo, {
     items: items.filter((i) => i.vendor_order_id === vo.id).map((i) => Object.assign(i, { product_published: i.product_status === 'published', can_rate: vo.status === 'delivered' && !i.review })),
     can_report_damage: rules.canReportDamage(vo), damage_deadline: rules.damageDeadline(vo),
     payout: payouts.find((m) => m.vendor_order_id === vo.id) || null,
   }));
-  const payment = await latestPayment(order.id);
   const promo = order.promo_code_id ? await sql.one('select code from promo_codes where id = $1', [order.promo_code_id]) : null;
   const buyer = await sql.one('select full_name from users where id = $1', [order.buyer_id]);
   return Object.assign({}, order, {
     parcels, payment, promo_code: promo ? promo.code : null, buyer_name: buyer ? buyer.full_name : '',
-    shown_status: rules.shownStatus(order, parcels),
+    shown_status: rules.shownStatus(order, parcels, payment && payment.method),
+    cod: !!payment && payment.method === 'cod',
     can_cancel: rules.canCancel(order, parcels),
     fees_total: parcels.reduce((s, p) => s + p.service_fee_total, 0),
     maker_total: parcels.reduce((s, p) => s + p.maker_total, 0),
@@ -292,11 +297,14 @@ async function makerParcels(makerId) {
   return vos.map((vo) => Object.assign(vo, {
     items: items.filter((i) => i.vendor_order_id === vo.id),
     payout: payouts.find((m) => m.vendor_order_id === vo.id) || null,
-    awaiting_payment: vo.order_status === 'pending_payment',
-    can_prepare: vo.order_status === 'paid' && vo.status === 'new',
-    can_ship: vo.order_status === 'paid' && (vo.status === 'new' || vo.status === 'preparing'),
+    awaiting_payment: vo.order_status === 'pending_payment' && vo.payment_method !== 'cod',
+    cod: vo.payment_method === 'cod',
+    can_prepare: goAhead(vo) && vo.status === 'new',
+    can_ship: goAhead(vo) && (vo.status === 'new' || vo.status === 'preparing'),
   }));
 }
+// The maker may go ahead when the order is paid, or when it is cash on delivery (paid to the courier later).
+function goAhead(vo) { return vo.order_status === 'paid' || (vo.order_status === 'pending_payment' && vo.payment_method === 'cod'); }
 async function makerParcel(makerId, voId) { return isUuid(voId) ? (await makerParcels(makerId)).find((p) => p.id === voId) || null : null; }
 async function markPreparing(makerId, voId) {
   const p = await makerParcel(makerId, voId);
@@ -318,6 +326,11 @@ async function markDelivered(voId) {
   return sql.tx(async (q) => {
     const [vo] = await q("update vendor_orders set status = 'delivered', delivered_at = now() where id = $1 and status = 'shipped' returning *", [voId]);
     if (!vo) return null;
+    // Cash on delivery: the courier hands over the parcel and collects the cash at the same moment.
+    const [o] = await q('select * from orders where id = $1', [vo.order_id]);
+    const pay = await latestPayment(o.id, q);
+    const codCollected = o.status === 'pending_payment' && pay && pay.method === 'cod' && pay.status === 'pending' ? Number(pay.amount) : 0;
+    if (codCollected) await markOrderPaid(q, o.id, pay.id);
     await markLate(q);
     const [payout] = await q('insert into maker_payouts (maker_id, vendor_order_id, gross_amount) values ($1, $2, $3) returning *', [vo.maker_id, vo.id, vo.maker_total]);
     const fundingRequests = await q("select id, maker_id, status from funding_requests where maker_id = $1 and status = 'repaying'", [vo.maker_id]);
@@ -332,7 +345,25 @@ async function markDelivered(voId) {
       for (const r of fundingRequests.filter((x) => x.status === 'repaid')) await q("update funding_requests set status = 'repaid' where id = $1", [r.id]);
     }
     const [saved] = await q('update maker_payouts set installment_deduction = $2 where id = $1 returning *', [payout.id, payout.installment_deduction]);
-    return saved;
+    return Object.assign(saved, { cod_collected: codCollected });
+  });
+}
+
+// Cash on delivery refused at the door: the order is canceled, the parcel goes back to the maker and the stock returns.
+async function refuseCod(voId) {
+  if (!isUuid(voId)) return null;
+  return sql.tx(async (q) => {
+    const [vo] = await q("select * from vendor_orders where id = $1 and status = 'shipped' for update", [voId]);
+    if (!vo) return null;
+    const [o] = await q('select * from orders where id = $1 for update', [vo.order_id]);
+    const pay = await latestPayment(o.id, q);
+    if (o.status !== 'pending_payment' || !pay || pay.method !== 'cod') return null;
+    await q("update orders set status = 'cancelled', cancelled_at = now(), cancel_reason = 'The buyer refused the parcel on delivery (cash on delivery).' where id = $1", [o.id]);
+    await q("update vendor_orders set status = 'returned' where id = $1", [vo.id]);
+    await q('update products p set stock_quantity = p.stock_quantity + oi.quantity from order_items oi where oi.vendor_order_id = $1 and p.id = oi.product_id', [vo.id]);
+    await q("update payments set status = 'failed' where id = $1", [pay.id]);
+    if (o.promo_code_id) await q('update promo_codes set used_count = greatest(used_count - 1, 0) where id = $1', [o.promo_code_id]);
+    return o;
   });
 }
 
@@ -368,6 +399,7 @@ async function pendingFawryPayments() {
 }
 
 module.exports = {
+  refuseCod, COD_ONE_MAKER,
   DECLINED_TEST_CARD, markLate, byNewest,
   cartLines, cartSummary, setCartQuantity, removeFromCart, findPromo,
   listAddresses, saveAddress,

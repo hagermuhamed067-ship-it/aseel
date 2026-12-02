@@ -187,7 +187,7 @@ router.get('/artisan/earnings', async (req, res) => {
   const parcels = await orders.makerParcels(req.user.id);
   // Final Design pp. 32–33: paid out so far (net), installments collected, and what is still on the way
   // (paid parcels not delivered yet + payouts waiting for a Sunday transfer).
-  const notDelivered = parcels.filter((p) => p.order_status === 'paid' && ['new', 'preparing', 'shipped'].includes(p.status));
+  const notDelivered = parcels.filter((p) => (p.order_status === 'paid' || (p.cod && p.order_status === 'pending_payment')) && ['new', 'preparing', 'shipped'].includes(p.status));
   const unpaid = payouts.filter((m) => !m.paid_at);
   res.render('pages/earnings', Object.assign({}, PORTAL, {
     title: 'Earnings', payouts,

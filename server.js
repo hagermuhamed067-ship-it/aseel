@@ -1,4 +1,4 @@
-// Aseel — Express + EJS server. Pages read their data from data/store.js (mock data for now).
+// Aseel — Express + EJS server. Data lives in PostgreSQL (lib/sql.js: PGlite locally, or DATABASE_URL); data/*.js hold the queries.
 const path = require('path');
 const express = require('express');
 const session = require('express-session');

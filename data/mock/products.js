@@ -160,10 +160,6 @@ products.unshift({
   created_at: hoursAgo(1),
   media: [
     { url: '/img/products/prod_main.jpg', media_type: 'image', alt_text: 'Qena Clay Water Jug, front view', sort_order: 0 },
-    { url: '/img/products/prod_t2.jpg', media_type: 'image', alt_text: 'Qena Clay Water Jug, side view', sort_order: 1 },
-    { url: '/img/products/prod_t3.jpg', media_type: 'image', alt_text: 'Qena Clay Water Jug, glaze detail', sort_order: 2 },
-    { url: '/img/products/prod_t4.jpg', media_type: 'image', alt_text: 'Qena Clay Water Jug in a living room', sort_order: 3 },
-    { url: '/media/qena-clay-water-jug.mp4', media_type: 'video', alt_text: 'Video of the Qena Clay Water Jug being shaped', sort_order: 4 },
   ],
 });
 

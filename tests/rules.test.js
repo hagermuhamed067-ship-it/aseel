@@ -44,6 +44,10 @@ test('BR-14: the order status is worked out from the parcels', () => {
   assert.equal(s('paid', ['delivered', 'shipped']), 'partly_delivered');
   assert.equal(s('paid', ['delivered', 'cancelled']), 'delivered');
   assert.equal(s('cancelled', ['cancelled']), 'cancelled');
+  // cash on delivery: the order goes ahead before it is paid
+  const cod = (parcels) => orderRules.shownStatus({ status: 'pending_payment' }, parcels.map((x) => ({ status: x })), 'cod');
+  assert.equal(cod(['new']), 'cod_confirmed');
+  assert.equal(cod(['shipped']), 'shipped');
 });
 
 test('BR-15: cancel only before the first parcel ships', () => {

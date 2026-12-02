@@ -7,7 +7,9 @@ const site = require('./mock/site');
 const exhibitions = require('./mock/exhibitions');
 const { uid } = require('../db/ids');
 
-const RESET_LINK_MINUTES = 60;   // BR-13: reset links expire after one hour
+const RESET_CODE_MINUTES = 10;   // BR-13: a reset code works once, for 10 minutes
+const RESET_MAX_ATTEMPTS = 5;    // five wrong codes lock it; the user asks for a new one
+const RESET_RESEND_SECONDS = 60; // at most one new code a minute per account
 const MIN_PASSWORD_LENGTH = 8;
 const DEFAULT_ACCESSIBILITY = require('./mock/users').defaultAccessibility;
 
@@ -65,24 +67,40 @@ async function saveAccessibility(userId, values) {
     'on conflict (user_id) do update set ' + updates + ' returning *', params);
 }
 
-// UC-48 / BR-13: one-time link valid for one hour; only a hash of the token is stored.
+// UC-48 / BR-13: a 6-digit code sent by SMS or email. Only hashes are stored. The token stays in the session of the
+// browser that asked, so a code only works there; five wrong tries lock it.
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
-async function createPasswordReset(userId) {
-  const token = crypto.randomBytes(32).toString('hex');
-  await sql.tx(async (q) => {
-    await q('update password_resets set used_at = now() where user_id = $1 and used_at is null', [userId]);   // older links stop working
-    await q("insert into password_resets (user_id, token_hash, expires_at) values ($1, $2, now() + make_interval(mins => $3))", [userId, hashToken(token), RESET_LINK_MINUTES]);
-  });
-  return token;
-}
-const findValidReset = (token) => sql.one('select * from password_resets where token_hash = $1 and used_at is null and expires_at > now()', [hashToken(token)]);
-async function resetPassword(token, newPassword) {
+const hashCode = (token, code) => hashToken(token + ':' + String(code).trim());
+async function createResetCode(userId, channel) {
   return sql.tx(async (q) => {
-    const [r] = await q('select * from password_resets where token_hash = $1 and used_at is null and expires_at > now() for update', [hashToken(token)]);
-    if (!r) return false;
-    await q('update users set password_hash = $1, updated_at = now() where id = $2', [bcrypt.hashSync(newPassword, 10), r.user_id]);
-    await q('update password_resets set used_at = now() where id = $1', [r.id]);
-    return true;
+    const [last] = await q("select extract(epoch from (now() - created_at)) as age from password_resets where user_id = $1 order by created_at desc limit 1", [userId]);
+    if (last && Number(last.age) < RESET_RESEND_SECONDS) return { wait: Math.ceil(RESET_RESEND_SECONDS - Number(last.age)) };
+    const token = crypto.randomBytes(32).toString('hex');
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    await q('update password_resets set used_at = now() where user_id = $1 and used_at is null', [userId]);   // older codes stop working
+    await q("insert into password_resets (user_id, token_hash, code_hash, channel, expires_at) values ($1, $2, $3, $4, now() + make_interval(mins => $5))",
+      [userId, hashToken(token), hashCode(token, code), channel, RESET_CODE_MINUTES]);
+    return { token, code };
+  });
+}
+// Checks the code; with newPassword it also sets the password (one transaction). Returns { ok } or { error, left }.
+async function useResetCode(token, code, newPassword) {
+  return sql.tx(async (q) => {
+    const [r] = await q('select * from password_resets where token_hash = $1 and used_at is null and expires_at > now() for update', [hashToken(token || '')]);
+    if (!r || !r.code_hash) return { error: 'expired' };
+    if (r.attempts >= RESET_MAX_ATTEMPTS) return { error: 'locked' };
+    const a = Buffer.from(hashCode(token, code), 'hex');
+    const b = Buffer.from(r.code_hash, 'hex');
+    if (!/^\d{6}$/.test(String(code).trim()) || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      await q('update password_resets set attempts = attempts + 1 where id = $1', [r.id]);
+      const left = RESET_MAX_ATTEMPTS - r.attempts - 1;
+      return { error: left > 0 ? 'wrong' : 'locked', left };
+    }
+    if (newPassword) {
+      await q('update users set password_hash = $1, updated_at = now() where id = $2', [bcrypt.hashSync(newPassword, 10), r.user_id]);
+      await q('update password_resets set used_at = now() where id = $1', [r.id]);
+    }
+    return { ok: true };
   });
 }
 
@@ -230,14 +248,20 @@ async function addToCart(userId, productId, quantity) {
 const cartCount = async (userId) => Number((await sql.one('select coalesce(sum(quantity), 0) as n from cart_items where user_id = $1', [userId])).n);
 
 // ---------- contact messages (UC-49) ----------
-const addContactMessage = ({ user_id, name, email, message }) => sql.one('insert into contact_messages (user_id, name, email, message) values ($1, $2, $3, $4) returning *', [user_id || null, name, normEmail(email), message]);
+// UC-49: every Contact Us message and damage report is saved, then emailed to the Aseel team (site.contact.email).
+// The email is sent in the background: a mail problem never stops the visitor's message from being saved.
+async function addContactMessage({ user_id, name, email, message }) {
+  const row = await sql.one('insert into contact_messages (user_id, name, email, message) values ($1, $2, $3, $4) returning *', [user_id || null, name, normEmail(email), message]);
+  require('../lib/notify').notifyTeam({ to: site.contact.email, name, email: row.email, message }).catch(() => {});
+  return row;
+}
 
 module.exports = {
-  site, RESET_LINK_MINUTES, MIN_PASSWORD_LENGTH, isUuid,
+  site, RESET_CODE_MINUTES, RESET_MAX_ATTEMPTS, RESET_RESEND_SECONDS, MIN_PASSWORD_LENGTH, isUuid,
   isEmail, isPhone, normEmail, normPhone,
   findUserByContact, findUserById, getMakerProfile, publicUser, checkPassword, createUser,
   getAccessibility, saveAccessibility,
-  createPasswordReset, findValidReset, resetPassword,
+  createResetCode, useResetCode,
   finish, PRODUCT_SELECT, categoryById, listCategories, getCategoryBySlug, listPublishedProducts, getPublishedProduct, getAnyProduct, moreFromMaker,
   getReviews, ratingFor, makerRating, featuredProducts, makerStories,
   listShippingRates, shippingRate, listExhibitions, exhibitionPieces,

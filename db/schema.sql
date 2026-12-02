@@ -13,7 +13,7 @@ create type text_size as enum ('small', 'default', 'large', 'extra_large');
 create type product_status as enum ('draft', 'published', 'archived');
 create type order_status as enum ('pending_payment', 'paid', 'cancelled', 'refunded');
 create type vendor_order_status as enum ('new', 'preparing', 'shipped', 'delivered', 'cancelled', 'returned');
-create type payment_method as enum ('card', 'mobile_wallet', 'fawry');
+create type payment_method as enum ('card', 'mobile_wallet', 'fawry', 'cod');
 create type payment_status as enum ('pending', 'succeeded', 'failed', 'refunded');
 create type shipping_method as enum ('standard', 'express');
 create type funding_status as enum ('draft', 'submitted', 'under_review', 'info_requested', 'approved', 'rejected', 'disbursed', 'repaying', 'repaid', 'defaulted');
@@ -84,11 +84,15 @@ create table addresses (
   created_at  timestamptz not null default now()
 );
 
--- UC-48 / BR-13: only a hash of the one-time link is stored.
+-- UC-48 / BR-13: a 6-digit code sent by SMS or email. Only hashes are stored: token_hash ties the request to the
+-- browser that asked for it, code_hash is the code itself. Five wrong tries lock the code.
 create table password_resets (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references users(id) on delete cascade,
   token_hash text not null unique,
+  code_hash  text,
+  channel    text,
+  attempts   integer not null default 0,
   expires_at timestamptz not null,
   used_at    timestamptz,
   created_at timestamptz not null default now()

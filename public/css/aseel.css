@@ -726,3 +726,6 @@ html.hc .count-dot, html.hc .count-dot.hot { background: #000; color: #FFF; }
 }
 .data.tight .item-row span { min-width: 170px; }
 .data.tight .wrap-cell { white-space: normal; min-width: 220px; }
+
+/* Cash on delivery tile when the cart has pieces from more than one maker */
+.tile-off { opacity: .55; cursor: not-allowed; }

@@ -91,7 +91,8 @@ router.get('/admin/orders', async (req, res) => {
   const payoutOf = new Map(payouts.map((m) => [m.vendor_order_id, m]));
   const fawry = await orders.pendingFawryPayments();
   const fawryOf = new Map(fawry.map((p) => [p.order_number, p]));
-  const onTheWay = (o, p) => o.status === 'paid' && ['new', 'preparing', 'shipped'].includes(p.status);
+  // Paid orders, and cash-on-delivery orders (paid to the courier on delivery), are on their way.
+  const onTheWay = (o, p) => (o.status === 'paid' || (o.cod && o.status === 'pending_payment')) && ['new', 'preparing', 'shipped'].includes(p.status);
   all.forEach((o) => {
     o.fawry_pending = fawryOf.get(o.order_number) || null;
     o.parcels.forEach((p) => { p.payout = payoutOf.get(p.id) || null; });
@@ -119,8 +120,15 @@ router.post('/admin/vendor-orders/:id/deliver', async (req, res) => {
   const payout = await orders.markDelivered(req.params.id);
   if (!payout) { setFlash(req, 'error', 'Only a shipped parcel can be marked as delivered.'); return res.redirect('/admin/orders'); }
   // SD-5 message
-  setFlash(req, 'success', 'Delivered. ' + (payout.installment_deduction ? 'EGP ' + payout.installment_deduction.toLocaleString('en-US') + ' was collected for funding installments. ' : '') + 'Payout of EGP ' + payout.net_amount.toLocaleString('en-US') + ' created.');
+  setFlash(req, 'success', 'Delivered' + (payout.cod_collected ? ' and EGP ' + payout.cod_collected.toLocaleString('en-US') + ' cash collected' : '') + '. ' + (payout.installment_deduction ? 'EGP ' + payout.installment_deduction.toLocaleString('en-US') + ' was collected for funding installments. ' : '') + 'Payout of EGP ' + payout.net_amount.toLocaleString('en-US') + ' created.');
   return res.redirect('/admin/orders');
+});
+
+// Cash on delivery: the buyer refused the parcel at the door.
+router.post('/admin/vendor-orders/:id/refused', async (req, res) => {
+  const order = await orders.refuseCod(req.params.id);
+  setFlash(req, order ? 'success' : 'error', order ? 'Order ' + order.order_number + ' was canceled: the buyer refused the parcel. The pieces go back to the maker and the stock was restored.' : 'Only a shipped cash-on-delivery parcel can be marked as refused.');
+  res.redirect('/admin/orders');
 });
 
 router.post('/admin/payouts/:id/paid', async (req, res) => {
